@@ -2,9 +2,30 @@
 
 <h1 align="center">Jeedom – Somfy TaHoma</h1>
 
-Plugin Jeedom gratuit pour piloter les volets et stores Somfy, avec retour de position.
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL%20v3-blue.svg" alt="Licence GPL v3"></a>
+  <img src="https://img.shields.io/badge/Jeedom-4.2%2B-green.svg" alt="Jeedom 4.2+">
+  <img src="https://img.shields.io/badge/Debian-11%2B-red.svg" alt="Debian 11+">
+  <img src="https://img.shields.io/badge/d%C3%A9pendances-aucune-brightgreen.svg" alt="Aucune dépendance">
+  <a href="https://github.com/abarthau/Jeedom-Tahoma/releases"><img src="https://img.shields.io/github/v/tag/abarthau/Jeedom-Tahoma?label=version" alt="Version"></a>
+</p>
 
-📖 [Documentation complète](docs/fr_FR/index.md) · [Changelog](docs/fr_FR/changelog.md)
+<p align="center">
+  Plugin Jeedom <b>gratuit</b> pour <b>piloter vos volets et stores Somfy</b>, avec retour de position.<br>
+  Il fonctionne avec le <b>Connectivity Kit</b> et les box TaHoma.<br>
+  📖 <a href="https://abarthau.github.io/Jeedom-Tahoma/fr_FR/">Documentation complète</a> · <a href="https://abarthau.github.io/Jeedom-Tahoma/fr_FR/changelog">Changelog</a>
+</p>
+
+## Fonctionnalités
+
+- **Pilotage** : ouvrir, fermer, stop, position favorite (My), position de 0 à 100 %. Vitesse silencieuse et orientation des lames si le moteur les accepte.
+- **Retour d'état** : position, mouvement, disponibilité, signal radio et batterie, y compris quand le volet est manœuvré à la télécommande.
+- **Groupes** : « Tous les volets » est créé automatiquement, et vous composez les vôtres. La box reçoit un seul ordre pour tout le groupe.
+- **Alertes d'échec** : un message Jeedom indique le volet et la raison, et une info « En échec » est utilisable en scénario.
+- **Tuile compacte** : dessin du volet, boutons et curseur. Sept couleurs, dont trois bois, ou une couleur personnalisée.
+- **Page Santé** : l'état de la connexion et de chaque volet.
+
+Les moteurs **RTS** sont pilotables, mais cette radio à sens unique ne donne aucun retour d'état. Les portes de garage et les portails ne sont pas pris en charge.
 
 ## Compatibilité
 
@@ -29,6 +50,10 @@ Jeedom 4.2 ou plus récent, Debian 11 ou plus récent. Aucune dépendance à ins
 ## Installation manuelle
 
 Copiez le contenu de ce dépôt dans `/var/www/html/plugins/somfytahoma` (le nom du dossier est obligatoire), puis donnez-le à l'utilisateur `www-data`.
+
+## Dépannage
+
+La [documentation](https://abarthau.github.io/Jeedom-Tahoma/fr_FR/#dépannage) explique les messages les plus courants. Si le problème persiste, [ouvrez un ticket](https://github.com/abarthau/Jeedom-Tahoma/issues/new/choose) avec un extrait du log en **debug**. Les tickets sont publics : masquez le code PIN de votre box.
 
 ## Tests
 

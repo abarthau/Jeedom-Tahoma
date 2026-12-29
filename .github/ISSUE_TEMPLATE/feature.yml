@@ -1,0 +1,17 @@
+name: 💡 Idée ou nouvel équipement
+description: Proposer une fonctionnalité, ou signaler un équipement Somfy testé ou manquant
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Votre idée
+      description: Ce que vous aimeriez pouvoir faire, ou l'équipement que vous avez testé (et ce qui fonctionne).
+    validations:
+      required: true
+  - type: textarea
+    id: device
+    attributes:
+      label: Équipement non reconnu (facultatif)
+      description: Après une synchronisation, le log somfytahoma (niveau Info) liste les équipements ignorés avec leur type entre parenthèses. Copiez seulement le type, et masquez le code PIN de la box.
+      placeholder: Porte de garage (GarageDoor)
