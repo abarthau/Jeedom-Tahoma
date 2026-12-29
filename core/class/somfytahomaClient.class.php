@@ -116,13 +116,18 @@ class somfytahomaClient {
   }
 
   /**
-   * @param array $_commands liste de array('name' => ..., 'parameters' => array(...))
+   * Envoie en un seul ordre les commandes d'un ou plusieurs équipements.
+   * @param array $_commands deviceURL => array('name' => ..., 'parameters' => array(...))
    * @return string identifiant d'exécution
    */
-  public function execute($_deviceUrl, array $_commands, $_label = 'Jeedom') {
+  public function execute(array $_commands, $_label = 'Jeedom') {
+    $actions = array();
+    foreach ($_commands as $url => $command) {
+      $actions[] = array('deviceURL' => $url, 'commands' => array($command));
+    }
     $result = $this->request('POST', '/exec/apply', array(
       'label' => $_label,
-      'actions' => array(array('deviceURL' => $_deviceUrl, 'commands' => $_commands)),
+      'actions' => $actions,
     ));
     if (empty($result['execId'])) {
       throw new somfytahomaException('Commande refusée : réponse inattendue');

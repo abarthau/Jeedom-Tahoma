@@ -22,7 +22,7 @@ Si vous remplacez un jour le Connectivity Kit par une TaHoma Switch, il suffira 
 2. Saisissez l'e-mail et le mot de passe de l'application TaHoma (compte Somfy Europe). Le mot de passe est chiffré dans la base Jeedom.
 3. Sauvegardez, puis cliquez sur **Tester la connexion**.
 
-L'intervalle de lecture vaut 30 secondes par défaut. Il ne ralentit pas les commandes : dès qu'un volet est commandé depuis Jeedom, la lecture passe à 2 secondes pendant 90 secondes. Un volet manœuvré à la télécommande est vu au plus tard à la lecture suivante.
+L'intervalle de lecture vaut 30 secondes par défaut. Il ne ralentit pas les commandes : dès qu'un volet est commandé depuis Jeedom, la lecture passe à 2 secondes jusqu'à la fin du mouvement (90 secondes au maximum). Un volet manœuvré à la télécommande est vu au plus tard à la lecture suivante.
 
 ### Mode local
 
@@ -39,6 +39,49 @@ Dans **Plugins → Protocole domotique → Somfy TaHoma**, cliquez sur **Synchro
 Un volet retiré de la box n'est jamais supprimé de Jeedom. Il devient indisponible, à vous de le supprimer.
 
 Les portes de garage et les portails sont volontairement ignorés.
+
+## Groupes
+
+Le groupe **Tous les volets** est créé dès que vous avez au moins deux volets. Il comprend tous les volets actifs, y compris ceux ajoutés plus tard, mais ni les stores, ni les pergolas, ni les fenêtres. Si vous le supprimez, il n'est pas recréé.
+
+Pour composer un groupe (« Étage », « Façade sud »…) :
+
+1. Dans la page du plugin, cliquez sur **Ajouter un groupe** et nommez-le.
+2. Cochez les volets, puis sauvegardez.
+
+Préférez un groupe à une suite de commandes dans un scénario : la box reçoit un seul ordre pour tous les volets.
+
+| Commande du groupe | Type | Rôle |
+|---|---|---|
+| Ouvrir, Stop, Fermer, Position favorite (My), Régler la position | action | Comme pour un volet |
+| Position moyenne | info | Moyenne des volets qui donnent leur position |
+| Au moins un ouvert | info | 1 si un volet n'est pas fermé |
+| Nombre d'ouverts | info | |
+| Tous disponibles | info | 0 si un volet est injoignable |
+| En échec | info | 1 si un volet est en échec |
+
+Un volet RTS du groupe ignore une position intermédiaire, mais il suit 0 % et 100 %.
+
+## Tuile
+
+Chaque volet a une tuile compacte. Pour en retirer un bouton ou le curseur, décochez **Afficher** sur la commande correspondante. Pour retrouver l'affichage standard de Jeedom, désactivez le template de widget dans la **Configuration avancée** de l'équipement.
+
+### Couleur du volet
+
+Le volet dessiné dans la tuile peut être gris clair, blanc, gris anthracite, marron, bois clair, bois chêne doré, bois foncé (noyer) ou d'une couleur personnalisée.
+
+- **Pour tous les volets** : configuration du plugin, **Couleur des volets dans les tuiles**.
+- **Pour un seul volet ou un groupe** : page de l'équipement, **Couleur dans la tuile**. Ce choix passe avant celui du plugin.
+
+Rechargez le tableau de bord après un changement de la couleur par défaut. Un store banne garde sa toile rayée, sauf si vous lui choisissez une couleur.
+
+## Alertes d'échec
+
+Quand un volet ne répond pas ou se bloque, le plugin crée un message Jeedom et passe l'info **En échec** à 1. Elle revient à 0 à la prochaine commande réussie. Un arrêt volontaire n'est pas un échec. Les messages se désactivent dans la configuration du plugin ; l'info, elle, reste à jour.
+
+## Page Santé
+
+Le bouton **Santé** de la page du plugin affiche l'état de la connexion et celui de chaque volet. La page Santé de Jeedom signale aussi les volets injoignables ou en échec.
 
 ## Commandes
 
@@ -58,6 +101,7 @@ Seules les commandes acceptées par le moteur sont créées.
 | Signal radio, Batterie | info | En pourcentage |
 | Disponible | info | 0 si la box ne joint plus le moteur |
 | Dernière exécution | info | En cours, Terminé, Interrompu ou Échec avec la raison |
+| En échec | info | 1 si la dernière commande a échoué |
 | Rafraîchir | action | Relit l'état connu de la box |
 
 Pour un store banne, 100 signifie « entièrement déployé », et les commandes s'appellent Déployer et Rentrer.

@@ -36,6 +36,11 @@ foreach (glob(__DIR__ . '/../core/class/*.php') as $source) {
   copy($source, "$root/plugins/somfytahoma/core/class/" . basename($source));
 }
 
+foreach (array('dashboard', 'mobile') as $version) {
+  mkdir("$root/plugins/somfytahoma/core/template/$version", 0777, true);
+  copy(__DIR__ . "/../core/template/$version/somfytahoma.html", "$root/plugins/somfytahoma/core/template/$version/somfytahoma.html");
+}
+
 /* Serveur simulé */
 $stateFile = "$root/state.json";
 $devices = json_decode(file_get_contents(__DIR__ . '/devices.json'), true);
@@ -194,7 +199,9 @@ server(array('events' => array(
 )));
 pull();
 check('fin de mouvement (chaîne "false")', 0, info(SALON, 'moving'));
-check('échec détaillé', 'Échec WHILEEXEC_BLOCKED_BY_HAZARD', info(SALON, 'execution'));
+check('échec détaillé', 'Échec : volet bloqué ou obstacle détecté', info(SALON, 'execution'));
+check('info « En échec »', 1, info(SALON, 'failed'));
+check('message Jeedom créé', array('[Mon volet] : la commande a échoué (volet bloqué ou obstacle détecté)'), array_column(message::$all, 1));
 check('volet indisponible', 0, info(CUISINE, 'available'));
 server(array('listener' => 'expire'));
 pull();
@@ -216,6 +223,159 @@ unset($devices[2]);
 server(array('devices' => array_values($devices)));
 $result = somfytahoma::sync();
 check('volet retiré de la box : signalé, non supprimé', array(array('Cuisine'), true), array($result['missing'], is_object(somfytahoma::byLogicalId(CUISINE, 'somfytahoma'))));
+
+echo "Groupes\n";
+$group = null;
+foreach (somfytahoma::byType('somfytahoma') as $eqLogic) {
+  if ($eqLogic->isGroup()) {
+    $group = $eqLogic;
+  }
+}
+function names($_group) {
+  return array_map(function ($_member) {
+    return $_member->getName();
+  }, $_group->getMembers());
+}
+/** Nombre d'ordres envoyés, puis commandes du dernier ordre par équipement */
+function runGroup($_group, $_logicalId, $_options = array()) {
+  $before = count(server()['exec']);
+  $_group->getCmd('action', $_logicalId)->execute($_options);
+  $exec = server()['exec'];
+  $commands = array();
+  foreach (end($exec)['actions'] as $action) {
+    $commands[$action['deviceURL']] = array($action['commands'][0]['name'], $action['commands'][0]['parameters']);
+  }
+  return array(count($exec) - $before, $commands);
+}
+$cuisine = somfytahoma::byLogicalId(CUISINE, 'somfytahoma');
+check('« Tous les volets » créé, sans le store', array('Tous les volets', array('Mon volet', 'Cuisine', 'Garage RTS')), array($group->getName(), names($group)));
+check('un seul ordre pour tous', array(1, array(SALON => array('close', array()), CUISINE => array('close', array()), RTS => array('close', array()))), runGroup($group, 'close'));
+check('position 30 : RTS ignoré', array(1, array(SALON => array('setClosure', array(70)), CUISINE => array('setClosure', array(70)))), runGroup($group, 'set_position', array('slider' => 30)));
+check('position 0 : RTS fermé', array('close', array()), runGroup($group, 'set_position', array('slider' => 0))[1][RTS]);
+$cuisine->setIsEnable(0);
+check('volet désactivé exclu', array('Mon volet', 'Garage RTS'), names($group));
+$cuisine->setIsEnable(1);
+server(array('events' => array(
+  array('name' => 'DeviceStateChangedEvent', 'deviceURL' => SALON, 'deviceStates' => array(array('name' => 'core:ClosureState', 'type' => 1, 'value' => '50'), array('name' => 'core:OpenClosedState', 'type' => 3, 'value' => 'open'))),
+  array('name' => 'DeviceAvailableEvent', 'deviceURL' => CUISINE),
+)));
+pull();
+check('état du groupe : moyenne, ouverts', array(25, 1, 1, 1), array($group->infoValue('position'), $group->infoValue('open_count'), $group->infoValue('opened'), $group->infoValue('available')));
+
+message::$all = array();
+$salon->checkAndUpdateCmd('failed', 1);
+server(array('events' => array(
+  array('name' => 'ExecutionRegisteredEvent', 'execId' => 'grp', 'actions' => array(array('deviceURL' => SALON), array('deviceURL' => CUISINE), array('deviceURL' => RTS))),
+  array('name' => 'ExecutionStateChangedEvent', 'execId' => 'grp', 'newState' => 'FAILED', 'failureType' => 'ACTUATORNOANSWER', 'failedCommands' => array(array('deviceURL' => CUISINE, 'failureType' => 'ACTUATORNOANSWER'))),
+)));
+pull();
+check('échec partiel : seul le volet fautif', array(0, 1, 0, 1), array(info(SALON, 'failed'), info(CUISINE, 'failed'), info(RTS, 'failed'), $group->infoValue('failed')));
+check('un seul message, au bon nom', array('[Cuisine] : la commande a échoué (le moteur ne répond pas)'), array_column(message::$all, 1));
+server(array('events' => array(
+  array('name' => 'ExecutionRegisteredEvent', 'execId' => 'c1', 'actions' => array(array('deviceURL' => SALON))),
+  array('name' => 'ExecutionStateChangedEvent', 'execId' => 'c1', 'newState' => 'FAILED', 'failureType' => 'CMDCANCELLED'),
+)));
+pull();
+check('arrêt volontaire : ni échec ni message', array('Interrompu', 0, 1), array(info(SALON, 'execution'), info(SALON, 'failed'), count(message::$all)));
+
+config::$data['alertFailure'] = 0;
+message::$all = array();
+server(array('fail' => array(array(500, ''))));
+try {
+  $group->getCmd('action', 'open')->execute();
+  $thrown = false;
+} catch (somfytahomaException $e) {
+  $thrown = true;
+}
+check('Somfy injoignable : erreur, échec, pas de message si désactivé', array(true, 1, array()), array($thrown, info(SALON, 'failed'), message::$all));
+config::$data['alertFailure'] = 1;
+
+$custom = new somfytahoma();
+$custom->setEqType_name('somfytahoma');
+$custom->setName('Étage');
+$custom->save();
+try {
+  $custom->getCmd('action', 'open')->execute();
+  $thrown = false;
+} catch (Exception $e) {
+  $thrown = true;
+}
+check('groupe vide : erreur claire', true, $thrown);
+$custom->setConfiguration('member', array($salon->getId() => '1', $cuisine->getId() => '0', 999 => '1'));
+$custom->save();
+check('groupe personnalisé', array(array('Mon volet'), 50), array(names($custom), $custom->infoValue('position')));
+check('groupe non signalé absent de la box', array('Cuisine'), somfytahoma::sync()['missing']);
+eqLogic::$all = array_values(array_filter(eqLogic::$all, function ($_eqLogic) use ($group) {
+  return $_eqLogic !== $group;
+}));
+somfytahoma::sync();
+check('groupe supprimé : non recréé', false, in_array('Tous les volets', array_map(function ($_eqLogic) {
+  return $_eqLogic->getName();
+}, eqLogic::$all)));
+eqLogic::$all[] = $group;
+
+echo "Cadence de lecture\n";
+pull();
+cache::set('somfytahoma::fastUntil', time() + 90);
+server(array('events' => array(
+  array('name' => 'ExecutionRegisteredEvent', 'execId' => 'a', 'actions' => array(array('deviceURL' => SALON))),
+  array('name' => 'ExecutionRegisteredEvent', 'execId' => 'b', 'actions' => array(array('deviceURL' => RTS))),
+  array('name' => 'ExecutionStateChangedEvent', 'execId' => 'b', 'newState' => 'COMPLETED'),
+)));
+pull();
+check('un volet bouge encore : lecture rapide', true, cache::byKey('somfytahoma::fastUntil')->getValue(0) - time() > 60);
+server(array('events' => array(array('name' => 'ExecutionStateChangedEvent', 'execId' => 'a', 'newState' => 'COMPLETED'))));
+pull();
+check('tout est arrêté : lecture lente sous 6 s', true, cache::byKey('somfytahoma::fastUntil')->getValue(0) - time() <= 6);
+check('succès : échec effacé', array('Terminé', 0), array(info(SALON, 'execution'), info(SALON, 'failed')));
+
+echo "Mise à niveau depuis la 1.0.0\n";
+cmd::$all = array_values(array_filter(cmd::$all, function ($_cmd) {
+  return $_cmd->getLogicalId() != 'failed';
+}));
+eqLogic::$all = array_values(array_filter(eqLogic::$all, function ($_eqLogic) {
+  return !($_eqLogic instanceof somfytahoma) || !$_eqLogic->isGroup();
+}));
+config::$data['allGroupCreated'] = 0;
+somfytahoma::upgrade();
+$last = end(eqLogic::$all);
+check('commande et groupe ajoutés', array(0, 'Tous les volets'), array(info(SALON, 'failed'), $last->getName()));
+
+echo "Tuile et Santé\n";
+$html = $salon->toHtml('dashboard');
+check('tous les repères remplacés', 0, preg_match_all('/#[a-z_]+#/i', $html . $last->toHtml('mobile')));
+check('boutons et curseur', array(4, 1), array(substr_count($html, 'class="stBtn'), substr_count($html, 'class="stSlider"')));
+$salon->getCmd('action', 'my')->setIsVisible(0);
+check('commande masquée absente de la tuile', 3, substr_count($salon->toHtml('dashboard'), 'class="stBtn'));
+$salon->getCmd('action', 'my')->setIsVisible(1);
+$salon->setDisplay('widgetTmpl', 0);
+check('retour possible à la tuile standard', 'tuile standard', $salon->toHtml('dashboard'));
+$salon->setDisplay('widgetTmpl', 1);
+$slat = function ($_eqLogic) {
+  return preg_match('/style="--st-slat:(#\w+);--st-grain:(#\w+);--st-joint:(#\w+);"/', $_eqLogic->toHtml('dashboard'), $match) ? array_slice($match, 1) : null;
+};
+$terrasse = somfytahoma::byLogicalId(TERRASSE, 'somfytahoma');
+check('couleur d\'origine', '#e4e9ed', $slat($salon)[0]);
+config::$data['flapColor'] = 'wood_golden';
+check('couleur par défaut du plugin', '#b97b3b', $slat($salon)[0]);
+check('store banne : toile conservée', null, $slat($terrasse));
+$salon->setConfiguration('flapColor', 'wood_dark');
+check('couleur propre au volet', array('#74492b', '#b97b3b'), array($slat($salon)[0], $slat($cuisine)[0]));
+$cuisine->setConfiguration('flapColor', 'custom');
+$cuisine->setConfiguration('flapCustom', '#336699');
+check('couleur personnalisée, joint assombri', array('#336699', '#336699', '#1f3d5c'), $slat($cuisine));
+$cuisine->setConfiguration('flapCustom', '"><script>');
+check('couleur invalide ignorée', '#e4e9ed', $slat($cuisine)[0]);
+$cuisine->setConfiguration('flapColor', 'wood_light');
+$cuisine->checkAndUpdateCmd('available', 0);
+check('santé : volets injoignables', array(1, 'Cuisine', false), array(somfytahoma::health()[1]['result'], somfytahoma::health()[1]['advice'], somfytahoma::health()[1]['state']));
+
+if (isset($argv[1])) {
+  // php tests/run.php fichier.html : enregistre des tuiles d'exemple, à ouvrir dans un navigateur
+  file_put_contents($argv[1], implode("\n", array_map(function ($_eqLogic) {
+    return $_eqLogic->toHtml('dashboard');
+  }, array($salon, $cuisine, somfytahoma::byLogicalId(RTS, 'somfytahoma'), somfytahoma::byLogicalId(TERRASSE, 'somfytahoma'), $last))));
+}
 
 echo "\n$count vérifications, $failures échec(s)\n";
 exit($failures ? 1 : 0);

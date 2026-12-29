@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0
+
+- **Groupes de volets** : « Tous les volets » est créé automatiquement, et vous pouvez composer les vôtres. Un groupe envoie un seul ordre à la box.
+- **Alerte en cas d'échec** : message Jeedom (désactivable) et nouvelle info « En échec » sur chaque volet et chaque groupe. La raison est écrite en français.
+- **Tuile compacte** avec dessin du volet, position, boutons et curseur. Sept couleurs de volet, dont trois bois, ou une couleur personnalisée.
+- **Page Santé** : disponibilité, signal radio, batterie et dernière exécution de chaque volet.
+- **Moins de requêtes vers Somfy** : la lecture rapide s'arrête dès la fin du mouvement.
+
+À savoir : le texte de « Dernière exécution » en cas d'échec change (« Échec : le moteur ne répond pas » au lieu de « Échec ACTUATORNOANSWER »). En scénario, utilisez plutôt l'info « En échec ».
+
 ## 1.0.0
 
 Première version.

@@ -22,6 +22,16 @@ $eqLogics = eqLogic::byType($plugin->getId());
 				<br>
 				<span>{{Synchroniser}}</span>
 			</div>
+			<div class="cursor eqLogicAction logoSecondary" data-action="add">
+				<i class="fas fa-layer-group"></i>
+				<br>
+				<span>{{Ajouter un groupe}}</span>
+			</div>
+			<div class="cursor logoSecondary" id="bt_somfytahomaHealth">
+				<i class="fas fa-medkit"></i>
+				<br>
+				<span>{{Santé}}</span>
+			</div>
 			<div class="cursor eqLogicAction logoSecondary" data-action="gotoPluginConf">
 				<i class="fas fa-wrench"></i>
 				<br>
@@ -133,6 +143,7 @@ $eqLogics = eqLogic::byType($plugin->getId());
 						<!-- Partie droite de l'onglet "Équipement" -->
 						<div class="col-lg-6">
 							<legend><i class="fas fa-info"></i> {{Informations}}</legend>
+							<div class="somfytahomaDevice">
 							<div class="form-group">
 								<label class="col-sm-4 control-label">{{Type}}</label>
 								<div class="col-sm-6">
@@ -155,6 +166,37 @@ $eqLogics = eqLogic::byType($plugin->getId());
 								<label class="col-sm-4 control-label">{{Identifiant Somfy}}</label>
 								<div class="col-sm-6">
 									<span class="eqLogicAttr label label-info" data-l1key="logicalId"></span>
+								</div>
+							</div>
+							</div>
+							<div class="somfytahomaGroup" style="display:none;">
+								<div class="form-group somfytahomaAll">
+									<label class="col-sm-4 control-label">{{Volets du groupe}}</label>
+									<div class="col-sm-8"><span class="help-block">{{Tous les volets actifs, y compris ceux ajoutés plus tard. Les stores, pergolas et fenêtres n'en font pas partie.}}</span></div>
+								</div>
+								<div class="form-group somfytahomaMembers">
+									<label class="col-sm-4 control-label">{{Volets du groupe}}</label>
+									<div class="col-sm-8">
+										<?php
+										foreach ($eqLogics as $eqLogic) {
+											if (!$eqLogic->isGroup()) {
+												echo '<label class="checkbox-inline" style="display:block;margin-left:0;"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="member" data-l3key="' . $eqLogic->getId() . '">' . $eqLogic->getHumanName() . '</label>';
+											}
+										}
+										?>
+									</div>
+								</div>
+							</div>
+							<div class="form-group">
+								<label class="col-sm-4 control-label">{{Couleur dans la tuile}}</label>
+								<div class="col-sm-4">
+									<select class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="flapColor" id="sel_somfytahomaColor">
+										<option value="">{{Par défaut}}</option>
+										<?php echo somfytahoma::colorOptions(); ?>
+									</select>
+								</div>
+								<div class="col-sm-2">
+									<input type="color" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="flapCustom" id="in_somfytahomaCustom" style="display:none;padding:2px;">
 								</div>
 							</div>
 							<div class="form-group">

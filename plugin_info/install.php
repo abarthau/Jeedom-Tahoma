@@ -6,7 +6,7 @@
 require_once dirname(__FILE__) . '/../../../core/php/core.inc.php';
 
 function somfytahoma_install() {
-  foreach (array('mode' => 'cloud', 'interval' => 30, 'port' => 8443, 'verifySsl' => 1) as $key => $value) {
+  foreach (array('mode' => 'cloud', 'interval' => 30, 'port' => 8443, 'verifySsl' => 1, 'alertFailure' => 1, 'flapColor' => 'grey') as $key => $value) {
     if (config::byKey($key, 'somfytahoma') === '') {
       config::save($key, $value, 'somfytahoma');
     }
@@ -15,6 +15,7 @@ function somfytahoma_install() {
 
 function somfytahoma_update() {
   somfytahoma_install();
+  somfytahoma::upgrade();
 }
 
 function somfytahoma_remove() {

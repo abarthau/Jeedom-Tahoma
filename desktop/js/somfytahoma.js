@@ -99,3 +99,30 @@ document.getElementById('bt_somfytahomaSync').addEventListener('click', function
     }
   })
 })
+
+/* Page Santé */
+document.getElementById('bt_somfytahomaHealth').addEventListener('click', function () {
+  var url = 'index.php?v=d&plugin=somfytahoma&modal=health'
+  if (typeof jeeDialog !== 'undefined' && typeof jeeDialog.dialog === 'function') {
+    jeeDialog.dialog({ id: 'jee_modal', title: '{{Santé des volets Somfy}}', contentUrl: url })
+  } else {
+    $('#md_modal').dialog({ title: '{{Santé des volets Somfy}}' }).load(url).dialog('open')
+  }
+})
+
+/* Appelée par Jeedom à l'ouverture d'un équipement : un groupe et un volet n'ont pas les mêmes réglages */
+function printEqLogic(_eqLogic) {
+  var configuration = isset(_eqLogic.configuration) ? _eqLogic.configuration : {}
+  var isGroup = configuration.type == 'group'
+  var isAll = configuration.allShutters == 1
+  $('.somfytahomaDevice').toggle(!isGroup)
+  $('.somfytahomaGroup').toggle(isGroup)
+  $('.somfytahomaAll').toggle(isAll)
+  $('.somfytahomaMembers').toggle(!isAll)
+  $('#in_somfytahomaCustom').toggle(configuration.flapColor == 'custom')
+}
+
+/* Le choix libre de la couleur n'apparaît que pour « Couleur personnalisée » */
+document.getElementById('sel_somfytahomaColor').addEventListener('change', function () {
+  $('#in_somfytahomaCustom').toggle(this.value == 'custom')
+})

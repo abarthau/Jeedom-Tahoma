@@ -54,6 +54,26 @@ class jeedom {
   public static function getTmpFolder($_plugin) {
     return sys_get_temp_dir();
   }
+  public static function versionAlias($_version) {
+    return $_version;
+  }
+}
+class message {
+  public static $all = array();
+  public static function add($_plugin, $_message, $_action = '', $_logicalId = '') {
+    self::$all[] = array($_logicalId, $_message);
+  }
+  public static function removeAll($_plugin, $_logicalId = '') {
+    self::$all = array_values(array_filter(self::$all, function ($_message) use ($_logicalId) {
+      return $_message[0] !== $_logicalId;
+    }));
+  }
+}
+function getTemplate($_folder, $_version, $_filename, $_plugin) {
+  return file_get_contents(__DIR__ . "/../../plugins/$_plugin/$_folder/template/$_version/$_filename.html");
+}
+function template_replace($_array, $_subject) {
+  return str_replace(array_keys($_array), array_values($_array), $_subject);
 }
 class cron {
   public static function byClassAndFunction($_class, $_function) {
@@ -89,9 +109,9 @@ class eqLogic {
   public static function all() {
     return self::$all;
   }
-  public static function byType($_type) {
-    return array_values(array_filter(self::$all, function ($_eqLogic) use ($_type) {
-      return $_eqLogic->getEqType_name() == $_type;
+  public static function byType($_type, $_onlyEnable = false) {
+    return array_values(array_filter(self::$all, function ($_eqLogic) use ($_type, $_onlyEnable) {
+      return $_eqLogic->getEqType_name() == $_type && (!$_onlyEnable || $_eqLogic->getIsEnable() == 1);
     }));
   }
   public static function byLogicalId($_logicalId, $_type) {
@@ -108,9 +128,42 @@ class eqLogic {
   }
   public function save() {
     if ($this->getId() == '') {
+      // Même ordre d'appel que DB::save dans Jeedom
+      $this->preInsert();
       $this->setId(count(self::$all) + 1);
       self::$all[] = $this;
+      $this->postInsert();
     }
+    $this->postSave();
+  }
+  public function refreshWidget() {
+  }
+  public function preInsert() {
+  }
+  public function postInsert() {
+  }
+  public function postSave() {
+  }
+  public function getHumanName() {
+    return '[' . $this->getName() . ']';
+  }
+  public function toHtml($_version = 'dashboard') {
+    return 'tuile standard';
+  }
+  public function postToHtml($_version, $_html) {
+    return $_html;
+  }
+  public function preToHtml($_version = 'dashboard') {
+    if (!$this->getIsEnable()) {
+      return '';
+    }
+    $refresh = $this->getCmd('action', 'refresh');
+    return array(
+      '#id#' => $this->getId(), '#uid#' => 'eqLogic' . $this->getId() . '__1__', '#eqType#' => $this->getEqType_name(),
+      '#name_display#' => $this->getName(), '#object_name#' => '', '#refresh_id#' => is_object($refresh) ? $refresh->getId() : '',
+      '#class#' => '', '#category#' => 'opening', '#version#' => $_version, '#translate_category#' => '', '#tags#' => '',
+      '#width#' => '230px', '#height#' => 'auto', '#style#' => '', '#alert_name#' => '', '#alert_icon#' => '', '#eqLink#' => '#', '#divGraphInfo#' => '',
+    );
   }
   public function getCmd($_type = null, $_logicalId = null) {
     foreach (cmd::$all as $cmd) {
@@ -133,7 +186,10 @@ class eqLogic {
 class cmd {
   use stubObject;
   public static $all = array();
-  public $value;
+  public $value = '';
+  public function execCmd() {
+    return $this->value;
+  }
   public function save() {
     if ($this->getId() == '') {
       foreach (self::$all as $cmd) {

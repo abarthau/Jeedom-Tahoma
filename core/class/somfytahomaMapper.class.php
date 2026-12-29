@@ -30,6 +30,58 @@ class somfytahomaMapper {
     'Window' => 'Fenêtre motorisée',
   );
 
+  /** Types inclus dans « Tous les volets » : ni stores, ni fenêtres, ni pergolas */
+  const SHUTTERS = array('RollerShutter', 'AdjustableSlatsRollerShutter', 'SwingingShutter', 'Shutter');
+
+  /** Raisons d'échec les plus courantes ; le préfixe NONEXEC_/WHILEEXEC_ est ignoré */
+  const FAILURES = array(
+    'ACTUATORNOANSWER' => 'le moteur ne répond pas',
+    'BLOCKED_BY_HAZARD' => 'volet bloqué ou obstacle détecté',
+    'OVERHEATING_PROTECTION' => 'moteur en protection thermique',
+    'DEVICE_LIMITATION' => 'limite du moteur atteinte',
+    'MAINTENANCE_REQUIRED' => 'entretien du moteur nécessaire',
+    'BUSY_RADIO_ERROR' => 'radio occupée',
+    'PRIORITY_LOCK__RAIN' => 'verrouillé par le capteur de pluie',
+    'PRIORITY_LOCK__WIND' => 'verrouillé par le capteur de vent',
+    'PRIORITY_LOCK__LOCAL_USER' => 'verrouillé par une commande locale',
+    'PRIORITY_LOCK__USER' => 'verrouillé par un utilisateur',
+    'PRIORITY_LOCK__SECURITY' => 'verrouillé par la sécurité',
+  );
+
+  /** Ces raisons signalent un arrêt ou un ordre contraire, pas une panne */
+  const CANCELLED = array('CMDCANCELLED', 'COMMAND_INTERRUPTED');
+
+  public static function failureLabel($_type) {
+    $key = preg_replace('/^(NONEXEC|WHILEEXEC)_/', '', (string) $_type);
+    if (isset(self::FAILURES[$key])) {
+      return self::FAILURES[$key];
+    }
+    return ($key == '') ? 'raison inconnue' : (string) $_type;
+  }
+
+  /**
+   * Résultat de chaque équipement à la fin d'une exécution.
+   * Dans un groupe, seuls les volets cités dans failedCommands ont échoué.
+   * @param array $_urls équipements concernés
+   * @return array deviceURL => '' (réussi) ou raison de l'échec
+   */
+  public static function executionResults(array $_event, array $_urls) {
+    $results = array_fill_keys($_urls, '');
+    if (!isset($_event['newState']) || $_event['newState'] != 'FAILED') {
+      return $results;
+    }
+    $default = !empty($_event['failureType']) ? $_event['failureType'] : 'UNKNOWN';
+    $failed = array();
+    if (!empty($_event['failedCommands']) && is_array($_event['failedCommands'])) {
+      foreach ($_event['failedCommands'] as $command) {
+        if (isset($command['deviceURL'])) {
+          $failed[$command['deviceURL']] = !empty($command['failureType']) ? $command['failureType'] : $default;
+        }
+      }
+    }
+    return $failed ? array_merge($results, $failed) : array_fill_keys($_urls, $default);
+  }
+
   public static function uiClass(array $_device) {
     if (!empty($_device['definition']['uiClass'])) {
       return $_device['definition']['uiClass'];

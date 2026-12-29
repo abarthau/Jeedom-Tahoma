@@ -11,10 +11,26 @@ class somfytahoma extends eqLogic {
   /** Champs de configuration chiffrés en base par Jeedom */
   public static $_encryptConfigKey = array('password', 'token');
 
+  /** Jeedom autorise la personnalisation de la tuile */
+  public static $_widgetPossibility = array('custom' => true);
+
+  /** Couleurs du volet dans la tuile : libellé, lame, veinage (bois) ou lame, joint entre les lames */
+  const COLORS = array(
+    'grey' => array('Gris clair', '#e4e9ed', '#e4e9ed', '#9aa7b1'),
+    'white' => array('Blanc', '#fafaf8', '#fafaf8', '#c4c9cc'),
+    'anthracite' => array('Gris anthracite', '#4a5259', '#4a5259', '#262b30'),
+    'brown' => array('Marron', '#6b4a3a', '#6b4a3a', '#3d281e'),
+    'wood_light' => array('Bois clair', '#d9ad74', '#c6955a', '#8f6535'),
+    'wood_golden' => array('Bois chêne doré', '#b97b3b', '#a0662a', '#663f17'),
+    'wood_dark' => array('Bois foncé (noyer)', '#74492b', '#5f3a20', '#371f0f'),
+  );
+
   /** Pendant un mouvement, les événements sont lus à cette cadence (secondes) */
   const FAST_INTERVAL = 2;
   /** Durée maximale de la lecture rapide après une commande (secondes) */
   const FAST_DURATION = 90;
+  /** Une fois le mouvement fini, le temps de recevoir les derniers états (secondes) */
+  const FAST_TAIL = 6;
   /** Relecture complète de tous les états (secondes) */
   const FULL_REFRESH = 3600;
 
@@ -197,6 +213,7 @@ class somfytahoma extends eqLogic {
   }
 
   public static function handleEvents(array $_events) {
+    $changed = false;
     foreach ($_events as $event) {
       $name = isset($event['name']) ? $event['name'] : '';
       log::add(__CLASS__, 'debug', 'Evénement ' . $name . ' ' . json_encode($event));
@@ -205,6 +222,7 @@ class somfytahoma extends eqLogic {
           $eqLogic = self::byDeviceUrl($event);
           if (is_object($eqLogic) && isset($event['deviceStates'])) {
             $eqLogic->applyStates($event['deviceStates']);
+            $changed = true;
           }
           break;
         case 'DeviceAvailableEvent':
@@ -212,6 +230,7 @@ class somfytahoma extends eqLogic {
           $eqLogic = self::byDeviceUrl($event);
           if (is_object($eqLogic)) {
             $eqLogic->checkAndUpdateCmd('available', $name == 'DeviceAvailableEvent' ? 1 : 0);
+            $changed = true;
           }
           break;
         case 'ExecutionRegisteredEvent':
@@ -219,6 +238,7 @@ class somfytahoma extends eqLogic {
           break;
         case 'ExecutionStateChangedEvent':
           self::handleExecutionState($event);
+          $changed = true;
           break;
         case 'GatewayDownEvent':
           log::add(__CLASS__, 'warning', __('La box Somfy ne répond plus', __FILE__));
@@ -231,6 +251,9 @@ class somfytahoma extends eqLogic {
           log::add(__CLASS__, 'info', __('La liste des équipements Somfy a changé : lancez une synchronisation', __FILE__));
           break;
       }
+    }
+    if ($changed) {
+      self::refreshGroups();
     }
   }
 
@@ -258,30 +281,44 @@ class somfytahoma extends eqLogic {
   private static function handleExecutionState(array $_event) {
     $execId = isset($_event['execId']) ? $_event['execId'] : '';
     $state = isset($_event['newState']) ? $_event['newState'] : '';
-    if (!isset(self::$daemon['executions'][$execId])) {
-      return;
-    }
-    if ($state == 'COMPLETED') {
-      $text = __('Terminé', __FILE__);
-    } elseif ($state == 'FAILED') {
-      $reason = !empty($_event['failureType']) ? $_event['failureType'] : '';
-      // Un arrêt ou un ordre contraire interrompt l'exécution précédente : ce n'est pas une panne
-      if ($reason == 'CMDCANCELLED') {
-        $text = __('Interrompu', __FILE__);
-      } else {
-        $text = trim(__('Échec', __FILE__) . ' ' . $reason);
-      }
-    } else {
-      $text = __('En cours', __FILE__);
-    }
-    foreach (self::$daemon['executions'][$execId] as $url) {
+    $urls = isset(self::$daemon['executions'][$execId]) ? self::$daemon['executions'][$execId] : array();
+    $finished = ($state == 'COMPLETED' || $state == 'FAILED');
+    foreach (somfytahomaMapper::executionResults($_event, $urls) as $url => $failure) {
       $eqLogic = self::byLogicalId($url, __CLASS__);
-      if (is_object($eqLogic)) {
-        $eqLogic->checkAndUpdateCmd('execution', $text);
+      if (!is_object($eqLogic)) {
+        continue;
+      }
+      if (!$finished) {
+        $eqLogic->checkAndUpdateCmd('execution', self::runningLabel());
+      } elseif ($failure == '') {
+        $eqLogic->checkAndUpdateCmd('execution', __('Terminé', __FILE__));
+        $eqLogic->checkAndUpdateCmd('failed', 0);
+      } elseif (in_array($failure, somfytahomaMapper::CANCELLED)) {
+        $eqLogic->checkAndUpdateCmd('execution', __('Interrompu', __FILE__));
+      } else {
+        $eqLogic->markFailed(somfytahomaMapper::failureLabel($failure));
+        $eqLogic->alertFailure(somfytahomaMapper::failureLabel($failure));
       }
     }
-    if ($state == 'COMPLETED' || $state == 'FAILED') {
+    if ($finished) {
       unset(self::$daemon['executions'][$execId]);
+      if (!self::$daemon['executions']) {
+        self::stopFastPolling();
+      }
+    }
+  }
+
+  public static function runningLabel() {
+    return __('En cours', __FILE__);
+  }
+
+  /**
+   * Plus rien ne bouge : inutile d'interroger Somfy toutes les 2 secondes.
+   * Si une nouvelle commande part au même moment, son événement relance la lecture rapide.
+   */
+  private static function stopFastPolling() {
+    if (cache::byKey('somfytahoma::fastUntil')->getValue(0) > time() + self::FAST_TAIL) {
+      cache::set('somfytahoma::fastUntil', time() + self::FAST_TAIL, self::FAST_TAIL);
     }
   }
 
@@ -299,6 +336,7 @@ class somfytahoma extends eqLogic {
         $eqLogic->applyDevice($device);
       }
     }
+    self::refreshGroups();
   }
 
   /* --------------------------- Synchronisation --------------------------- */
@@ -340,11 +378,16 @@ class somfytahoma extends eqLogic {
       $result[$isNew ? 'created' : 'updated'][] = $eqLogic->getName();
     }
     foreach (self::byType(__CLASS__) as $eqLogic) {
+      if ($eqLogic->isGroup()) {
+        continue;
+      }
       if (!isset($seen[$eqLogic->getLogicalId()])) {
         $result['missing'][] = $eqLogic->getName();
         $eqLogic->checkAndUpdateCmd('available', 0);
       }
     }
+    self::ensureAllGroup();
+    self::refreshGroups();
     log::add(__CLASS__, 'info', __('Synchronisation', __FILE__) . ' : ' . json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     return $result;
   }
@@ -369,7 +412,248 @@ class somfytahoma extends eqLogic {
     return $name;
   }
 
+  /* -------------------------------- Groupes ------------------------------- */
+
+  public function isGroup() {
+    return $this->getConfiguration('type') == 'group';
+  }
+
+  /** Crée une seule fois « Tous les volets ». S'il est supprimé, il n'est pas recréé. */
+  public static function ensureAllGroup() {
+    if (config::byKey('allGroupCreated', __CLASS__, 0) == 1) {
+      return;
+    }
+    $shutters = 0;
+    foreach (self::byType(__CLASS__) as $eqLogic) {
+      if ($eqLogic->isShutter()) {
+        $shutters++;
+      }
+    }
+    if ($shutters < 2) {
+      return;
+    }
+    $group = new somfytahoma();
+    $group->setEqType_name(__CLASS__);
+    $group->setName(self::freeName(__('Tous les volets', __FILE__)));
+    $group->setConfiguration('allShutters', 1);
+    $group->setIsEnable(1);
+    $group->setIsVisible(1);
+    $group->save();
+    config::save('allGroupCreated', 1, __CLASS__);
+  }
+
+  public function isShutter() {
+    return !$this->isGroup() && in_array($this->getConfiguration('uiClass'), somfytahomaMapper::SHUTTERS);
+  }
+
+  /** @return somfytahoma[] équipements actifs du groupe */
+  public function getMembers() {
+    $all = $this->getConfiguration('allShutters') == 1;
+    $selection = $this->getConfiguration('member');
+    $members = array();
+    foreach (self::byType(__CLASS__, true) as $eqLogic) {
+      if ($eqLogic->isGroup()) {
+        continue;
+      }
+      $id = $eqLogic->getId();
+      if ($all ? $eqLogic->isShutter() : (is_array($selection) && !empty($selection[$id]))) {
+        $members[] = $eqLogic;
+      }
+    }
+    return $members;
+  }
+
+  public static function refreshGroups() {
+    foreach (self::byType(__CLASS__, true) as $eqLogic) {
+      if ($eqLogic->isGroup()) {
+        $eqLogic->refreshGroup();
+      }
+    }
+  }
+
+  public function refreshGroup() {
+    $members = $this->getMembers();
+    $positions = array();
+    $states = array();
+    $failed = 0;
+    $available = 1;
+    foreach ($members as $member) {
+      $position = $member->infoValue('position');
+      $opened = $member->infoValue('opened');
+      if (is_numeric($position)) {
+        $positions[] = $position;
+      }
+      if (is_numeric($opened)) {
+        $states[] = ($opened == 1) ? 1 : 0;
+      } elseif (is_numeric($position)) {
+        $states[] = ($position > 0) ? 1 : 0;
+      }
+      if ($member->infoValue('failed') == 1) {
+        $failed = 1;
+      }
+      if ($member->infoValue('available') === 0 || $member->infoValue('available') === '0') {
+        $available = 0;
+      }
+    }
+    // Des volets RTS seuls ne donnent aucun état : on ne prétend pas connaître leur position
+    if ($positions) {
+      $this->checkAndUpdateCmd('position', (int) round(array_sum($positions) / count($positions)));
+    }
+    if ($states) {
+      $this->checkAndUpdateCmd('open_count', array_sum($states));
+      $this->checkAndUpdateCmd('opened', array_sum($states) > 0 ? 1 : 0);
+    }
+    $this->checkAndUpdateCmd('failed', $failed);
+    $this->checkAndUpdateCmd('available', $available);
+  }
+
+  public function infoValue($_logicalId) {
+    $cmd = $this->getCmd('info', $_logicalId);
+    return is_object($cmd) ? $cmd->execCmd() : null;
+  }
+
+  private function createGroupCommands() {
+    $order = 0;
+    $range = array('unit' => '%', 'range' => true);
+    $this->ensureCmd('position', __('Position moyenne', __FILE__), 'info', 'numeric', $order++, $range + array('generic' => 'FLAP_STATE', 'widget' => 'core::shutter'));
+    $this->ensureCmd('opened', __('Au moins un ouvert', __FILE__), 'info', 'binary', $order++, array('visible' => false));
+    $this->ensureCmd('open_count', __('Nombre d\'ouverts', __FILE__), 'info', 'numeric', $order++, array('visible' => false));
+    $this->ensureCmd('open', __('Ouvrir', __FILE__), 'action', 'other', $order++, array('generic' => 'FLAP_UP', 'icon' => 'fas fa-arrow-up'));
+    $this->ensureCmd('stop', __('Stop', __FILE__), 'action', 'other', $order++, array('generic' => 'FLAP_STOP', 'icon' => 'fas fa-stop'));
+    $this->ensureCmd('close', __('Fermer', __FILE__), 'action', 'other', $order++, array('generic' => 'FLAP_DOWN', 'icon' => 'fas fa-arrow-down'));
+    $this->ensureCmd('my', __('Position favorite (My)', __FILE__), 'action', 'other', $order++, array('icon' => 'fas fa-star'));
+    $this->ensureCmd('set_position', __('Régler la position', __FILE__), 'action', 'slider', $order++, $range + array('generic' => 'FLAP_SLIDER', 'link' => 'position'));
+    $this->ensureCmd('available', __('Tous disponibles', __FILE__), 'info', 'binary', $order++, array('visible' => false));
+    $this->ensureCmd('failed', __('En échec', __FILE__), 'info', 'binary', $order++, array('visible' => false));
+  }
+
+  // Le bouton « Ajouter un groupe » crée un équipement sans identifiant Somfy
+  public function preInsert() {
+    if ($this->getLogicalId() == '') {
+      $this->setLogicalId('group::' . uniqid());
+      $this->setConfiguration('type', 'group');
+      $this->setCategory('opening', 1);
+      $this->setIsEnable(1);
+      $this->setIsVisible(1);
+    }
+  }
+
+  public function postInsert() {
+    if ($this->isGroup()) {
+      $this->createGroupCommands();
+    }
+  }
+
+  public function postSave() {
+    if ($this->isGroup()) {
+      $this->refreshGroup();
+    }
+    // La couleur a pu changer : les tableaux de bord ouverts redessinent la tuile
+    $this->refreshWidget();
+  }
+
+  /** Mise à niveau des équipements créés par une version précédente du plugin */
+  public static function upgrade() {
+    foreach (self::byType(__CLASS__) as $eqLogic) {
+      if ($eqLogic->isGroup()) {
+        $eqLogic->createGroupCommands();
+      } else {
+        $eqLogic->createFailedCmd();
+      }
+    }
+    self::ensureAllGroup();
+    self::refreshGroups();
+  }
+
+  /* ----------------------------- Commandes Somfy --------------------------- */
+
+  /**
+   * Prépare l'ordre Somfy de cet équipement pour une action Jeedom.
+   * @return array|null null si le moteur n'accepte pas cette action
+   */
+  private function prepareCommand($_logicalId, $_slider) {
+    $cmd = $this->getCmd('action', $_logicalId);
+    if (is_object($cmd) && $cmd->getConfiguration('somfyCommand') != '') {
+      return somfytahomaMapper::buildCommand($_logicalId, $cmd->getConfiguration('somfyCommand'), $_slider);
+    }
+    // Dans un groupe, un volet sans réglage de position (RTS) suit au moins 0 % et 100 %
+    if ($_logicalId == 'set_position' && is_numeric($_slider) && ($_slider <= 0 || $_slider >= 100)) {
+      return $this->prepareCommand($_slider <= 0 ? 'close' : 'open', null);
+    }
+    return null;
+  }
+
+  /** Exécute une action sur le volet, ou en un seul ordre sur tous les volets du groupe */
+  public function sendAction($_logicalId, $_slider = null) {
+    if ($_logicalId == 'set_position' && !is_numeric($_slider)) {
+      throw new InvalidArgumentException(__('Valeur de position manquante ou invalide', __FILE__));
+    }
+    $targets = $this->isGroup() ? $this->getMembers() : array($this);
+    $commands = array();
+    $concerned = array();
+    foreach ($targets as $target) {
+      $command = $target->prepareCommand($_logicalId, $_slider);
+      if ($command === null) {
+        log::add(__CLASS__, 'debug', $target->getHumanName() . ' : ' . $_logicalId . ' ' . __('non pris en charge, ignoré', __FILE__));
+        continue;
+      }
+      $commands[$target->getLogicalId()] = $command;
+      $concerned[] = $target;
+    }
+    if (!$commands) {
+      throw new Exception($this->isGroup()
+        ? __('Aucun volet du groupe n\'accepte cette commande :', __FILE__) . ' ' . $this->getHumanName()
+        : __('Commande inconnue, relancez une synchronisation :', __FILE__) . ' ' . $this->getHumanName());
+    }
+    $label = 'Jeedom - ' . $this->getName();
+    $client = self::getClient();
+    try {
+      try {
+        $execId = $client->execute($commands, $label);
+      } catch (somfytahomaException $e) {
+        // File pleine : la box n'a rien exécuté, un second essai est sans risque
+        if ($e->getKind() != somfytahomaException::QUEUE) {
+          throw $e;
+        }
+        sleep(3);
+        $execId = $client->execute($commands, $label);
+      }
+    } catch (somfytahomaException $e) {
+      foreach ($concerned as $target) {
+        $target->markFailed($e->getMessage());
+      }
+      self::refreshGroups();
+      $this->alertFailure($e->getMessage());
+      throw $e;
+    }
+    log::add(__CLASS__, 'debug', $this->getHumanName() . ' -> ' . json_encode($commands) . ' (' . $execId . ')');
+    self::startFastPolling();
+  }
+
+  public function markFailed($_reason) {
+    $this->checkAndUpdateCmd('execution', __('Échec', __FILE__) . ' : ' . $_reason);
+    $this->checkAndUpdateCmd('failed', 1);
+  }
+
+  /** Message dans le centre de messages de Jeedom. Un seul par équipement : le plus récent. */
+  public function alertFailure($_reason) {
+    log::add(__CLASS__, 'warning', $this->getHumanName() . ' : ' . $_reason);
+    if (config::byKey('alertFailure', __CLASS__, 1) != 1) {
+      return;
+    }
+    $key = 'failure::' . $this->getId();
+    message::removeAll(__CLASS__, $key);
+    message::add(__CLASS__, $this->getHumanName() . ' : ' . __('la commande a échoué', __FILE__) . ' (' . $_reason . ')', '', $key);
+  }
+
   /* ------------------------------ Équipement ------------------------------ */
+
+  private function createFailedCmd() {
+    if (!is_object($this->getCmd('info', 'failed'))) {
+      $this->ensureCmd('failed', __('En échec', __FILE__), 'info', 'binary', 50, array('visible' => false));
+      $this->checkAndUpdateCmd('failed', 0);
+    }
+  }
 
   /** Crée les commandes manquantes. Les commandes existantes gardent vos personnalisations. */
   public function createCommands(array $_device) {
@@ -424,6 +708,7 @@ class somfytahoma extends eqLogic {
     }
     $this->ensureCmd('available', __('Disponible', __FILE__), 'info', 'binary', $order++, array('visible' => false));
     $this->ensureCmd('execution', __('Dernière exécution', __FILE__), 'info', 'string', $order++, array('visible' => false));
+    $this->createFailedCmd();
     $this->ensureCmd('refresh', __('Rafraîchir', __FILE__), 'action', 'other', $order++, array());
 
     foreach ($actions as $logicalId => $somfyCommand) {
@@ -495,6 +780,7 @@ class somfytahoma extends eqLogic {
 
   public function refreshStates() {
     $this->applyStates(self::getClient()->getStates($this->getLogicalId()));
+    self::refreshGroups();
   }
 
   /* -------------------------------- Santé -------------------------------- */
@@ -503,12 +789,120 @@ class somfytahoma extends eqLogic {
     $last = (int) cache::byKey('somfytahoma::lastSuccess')->getValue(0);
     $error = cache::byKey('somfytahoma::lastError')->getValue('');
     $ok = $last > time() - max(300, 4 * self::idleInterval());
-    return array(array(
+    $rows = array(array(
       'test' => __('Connexion Somfy', __FILE__),
       'result' => $ok ? 'OK' : 'NOK',
       'advice' => $ok ? '' : ($error != '' ? $error : __('Vérifiez la configuration et le démon', __FILE__)),
       'state' => $ok,
     ));
+    foreach (array('available' => array(__('Volets injoignables', __FILE__), 0), 'failed' => array(__('Volets en échec', __FILE__), 1)) as $logicalId => $definition) {
+      $names = array();
+      foreach (self::byType(__CLASS__, true) as $eqLogic) {
+        $value = $eqLogic->isGroup() ? null : $eqLogic->infoValue($logicalId);
+        if (is_numeric($value) && $value == $definition[1]) {
+          $names[] = $eqLogic->getName();
+        }
+      }
+      $rows[] = array('test' => $definition[0], 'result' => count($names), 'advice' => implode(', ', $names), 'state' => count($names) == 0);
+    }
+    return $rows;
+  }
+
+  /* -------------------------------- Tuile -------------------------------- */
+
+  /**
+   * Couleurs CSS du volet : réglage de l'équipement, sinon celui du plugin.
+   * Un store banne garde sa toile rayée tant qu'aucune couleur ne lui est donnée.
+   */
+  public function getTileStyle() {
+    $color = $this->getConfiguration('flapColor');
+    $custom = $this->getConfiguration('flapCustom');
+    if ($color == '') {
+      if ($this->getConfiguration('uiClass') == 'Awning') {
+        return '';
+      }
+      $color = config::byKey('flapColor', __CLASS__, 'grey');
+      $custom = config::byKey('flapCustom', __CLASS__);
+    }
+    if ($color == 'custom' && preg_match('/^#[0-9a-f]{6}$/i', (string) $custom)) {
+      $joint = '#';
+      foreach (str_split(substr($custom, 1), 2) as $channel) {
+        $joint .= sprintf('%02x', (int) round(hexdec($channel) * 0.6));
+      }
+      $shades = array($custom, $custom, $joint);
+    } else {
+      $definition = isset(self::COLORS[$color]) ? self::COLORS[$color] : self::COLORS['grey'];
+      $shades = array_slice($definition, 1);
+    }
+    return vsprintf('--st-slat:%s;--st-grain:%s;--st-joint:%s;', $shades);
+  }
+
+  /** Options de la liste des couleurs, pour les pages de configuration */
+  public static function colorOptions() {
+    $options = '';
+    foreach (self::COLORS as $key => $definition) {
+      $options .= '<option value="' . $key . '">' . __($definition[0], __FILE__) . '</option>';
+    }
+    return $options . '<option value="custom">' . __('Couleur personnalisée', __FILE__) . '</option>';
+  }
+
+  /** Tuile compacte. Pour l'affichage standard : Configuration avancée > Affichage > décocher le template de widget. */
+  public function toHtml($_version = 'dashboard') {
+    if ($this->getDisplay('widgetTmpl', 1) == 0) {
+      return parent::toHtml($_version);
+    }
+    $replace = $this->preToHtml($_version);
+    if (!is_array($replace)) {
+      return $replace;
+    }
+    $version = jeedom::versionAlias($_version);
+    $isAwning = $this->getConfiguration('uiClass') == 'Awning';
+    $infos = array();
+    foreach (array('position', 'opened', 'open_count', 'moving', 'available', 'failed', 'execution') as $logicalId) {
+      $cmd = $this->getCmd('info', $logicalId);
+      if (is_object($cmd)) {
+        $infos[$logicalId] = array('id' => $cmd->getId(), 'value' => $cmd->execCmd());
+      }
+    }
+    $buttons = '';
+    foreach (array('open' => 'fa-arrow-up', 'stop' => 'fa-stop', 'close' => 'fa-arrow-down', 'my' => 'fa-star') as $logicalId => $icon) {
+      $cmd = $this->getCmd('action', $logicalId);
+      if (is_object($cmd) && $cmd->getIsVisible() == 1) {
+        $buttons .= '<a class="stBtn cursor" data-stcmd="' . $cmd->getId() . '" title="' . htmlspecialchars($cmd->getName(), ENT_QUOTES) . '"><i class="fas ' . $icon . '"></i></a>';
+      }
+    }
+    $sliders = '';
+    foreach (array('set_position' => 'position', 'set_orientation' => 'orientation') as $logicalId => $linked) {
+      $cmd = $this->getCmd('action', $logicalId);
+      if (is_object($cmd) && $cmd->getIsVisible() == 1) {
+        $info = $this->getCmd('info', $linked);
+        $value = is_object($info) ? $info->execCmd() : '';
+        $sliders .= '<input type="range" class="stSlider" min="0" max="100" step="5" value="' . (int) $value . '" data-stcmd="' . $cmd->getId() . '" data-stinfo="' . (is_object($info) ? $info->getId() : '') . '" title="' . htmlspecialchars($cmd->getName(), ENT_QUOTES) . '">';
+      }
+    }
+    $data = array(
+      'infos' => $infos,
+      'group' => $this->isGroup() ? count($this->getMembers()) : 0,
+      'isGroup' => $this->isGroup(),
+      'text' => array(
+        'opened' => $isAwning ? __('Déployé', __FILE__) : __('Ouvert', __FILE__),
+        'closed' => $isAwning ? __('Rentré', __FILE__) : __('Fermé', __FILE__),
+        'allClosed' => __('Tout est fermé', __FILE__),
+        'openCount' => __('ouvert(s) sur', __FILE__),
+        'empty' => __('Aucun volet dans ce groupe', __FILE__),
+        'moving' => __('En mouvement', __FILE__),
+        'running' => self::runningLabel(),
+        'failed' => $this->isGroup() ? __('Un volet en échec', __FILE__) : __('Échec', __FILE__),
+        'unavailable' => $this->isGroup() ? __('Un volet injoignable', __FILE__) : __('Injoignable', __FILE__),
+        'unknown' => __('Sans retour d\'état', __FILE__),
+      ),
+    );
+    $replace['#st_buttons#'] = $buttons;
+    $replace['#st_sliders#'] = $sliders;
+    $replace['#st_type#'] = $isAwning ? 'stAwning' : '';
+    $replace['#st_style#'] = $this->getTileStyle();
+    $replace['#st_data#'] = json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    return $this->postToHtml($_version, template_replace($replace, getTemplate('core', $version, 'somfytahoma', __CLASS__)));
   }
 }
 
@@ -527,23 +921,6 @@ class somfytahomaCmd extends cmd {
       $eqLogic->refreshStates();
       return;
     }
-    $somfyCommand = $this->getConfiguration('somfyCommand');
-    if ($somfyCommand == '') {
-      throw new Exception(__('Commande inconnue, relancez une synchronisation :', __FILE__) . ' ' . $this->getHumanName());
-    }
-    $command = somfytahomaMapper::buildCommand($this->getLogicalId(), $somfyCommand, isset($_options['slider']) ? $_options['slider'] : null);
-    $client = somfytahoma::getClient();
-    try {
-      $execId = $client->execute($eqLogic->getLogicalId(), array($command), 'Jeedom - ' . $eqLogic->getName());
-    } catch (somfytahomaException $e) {
-      // File pleine : la box n'a rien exécuté, un second essai est sans risque
-      if ($e->getKind() != somfytahomaException::QUEUE) {
-        throw $e;
-      }
-      sleep(3);
-      $execId = $client->execute($eqLogic->getLogicalId(), array($command), 'Jeedom - ' . $eqLogic->getName());
-    }
-    log::add('somfytahoma', 'debug', $this->getHumanName() . ' -> ' . json_encode($command) . ' (' . $execId . ')');
-    somfytahoma::startFastPolling();
+    $eqLogic->sendAction($this->getLogicalId(), isset($_options['slider']) ? $_options['slider'] : null);
   }
 }

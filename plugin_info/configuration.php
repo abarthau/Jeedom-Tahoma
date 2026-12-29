@@ -85,6 +85,27 @@ if (!isConnect('admin')) {
     </div>
 
     <div class="form-group">
+      <label class="col-md-4 control-label">{{Alerter en cas d'échec}}
+        <sup><i class="fas fa-question-circle tooltips" title="{{Crée un message Jeedom quand un volet ne répond pas ou se bloque, y compris s'il est commandé depuis l'application Somfy.}}"></i></sup>
+      </label>
+      <div class="col-md-4">
+        <input type="checkbox" class="configKey" data-l1key="alertFailure" checked>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="col-md-4 control-label">{{Couleur des volets dans les tuiles}}
+        <sup><i class="fas fa-question-circle tooltips" title="{{Couleur par défaut. Chaque volet peut avoir la sienne, dans sa page de configuration.}}"></i></sup>
+      </label>
+      <div class="col-md-3">
+        <select class="configKey form-control" data-l1key="flapColor" id="sel_somfytahomaColor"><?php echo somfytahoma::colorOptions(); ?></select>
+      </div>
+      <div class="col-md-1">
+        <input type="color" class="configKey form-control" data-l1key="flapCustom" id="in_somfytahomaCustom" style="display:none;padding:2px;">
+      </div>
+    </div>
+
+    <div class="form-group">
       <label class="col-md-4 control-label"></label>
       <div class="col-md-6">
         <a class="btn btn-default" id="bt_somfytahomaTest"><i class="fas fa-plug"></i> {{Tester la connexion}}</a>
@@ -96,15 +117,19 @@ if (!isConnect('admin')) {
 <script>
   (function() {
     var select = document.getElementById('sel_somfytahomaMode')
+    var color = document.getElementById('sel_somfytahomaColor')
 
     function showMode() {
       document.querySelectorAll('#form_somfytahoma .somfytahomaMode').forEach(function(block) {
         block.style.display = (block.getAttribute('data-mode') == (select.value || 'cloud')) ? '' : 'none'
       })
+      document.getElementById('in_somfytahomaCustom').style.display = (color.value == 'custom') ? '' : 'none'
     }
     // Jeedom remplit les champs après l'affichage : jQuery et le DOM natif sont écoutés
     $(select).on('change', showMode)
     select.addEventListener('change', showMode)
+    $(color).on('change', showMode)
+    color.addEventListener('change', showMode)
     showMode()
     setTimeout(showMode, 800)
 
