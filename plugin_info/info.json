@@ -1,0 +1,23 @@
+{
+  "id": "somfytahoma",
+  "name": "Somfy TaHoma",
+  "pluginVersion": "1.0.0",
+  "description": {
+    "fr_FR": "Pilotage des volets roulants, stores et brise-soleil Somfy reliés à un Connectivity Kit ou à une box TaHoma : ouverture, fermeture, stop, position, position favorite (My), avec retour d'état et position en temps réel.",
+    "en_US": "Control Somfy shutters, blinds and awnings connected to a Connectivity Kit or a TaHoma box: open, close, stop, position, favourite position (My), with live state and position feedback."
+  },
+  "licence": "GPL",
+  "author": "abarthau",
+  "require": "4.2",
+  "os": {"min": 11},
+  "category": "automation protocol",
+  "language": ["fr_FR"],
+  "hasDependency": false,
+  "hasOwnDeamon": true,
+  "documentation": "https://abarthau.github.io/Jeedom-Tahoma/#language#/",
+  "changelog": "https://abarthau.github.io/Jeedom-Tahoma/#language#/changelog",
+  "documentation_beta": "https://abarthau.github.io/Jeedom-Tahoma/#language#/",
+  "changelog_beta": "https://abarthau.github.io/Jeedom-Tahoma/#language#/changelog",
+  "issue": "https://github.com/abarthau/Jeedom-Tahoma/issues",
+  "compatibility": ["miniplus", "smart", "rpi", "docker", "diy", "atlas", "luna"]
+}

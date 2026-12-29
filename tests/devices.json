@@ -1,0 +1,309 @@
+[
+ {
+  "deviceURL": "internal://1234-5678-9012/pod/0",
+  "label": "Box",
+  "uiClass": "Pod",
+  "controllableName": "internal:PodV2Component",
+  "available": true,
+  "definition": {
+   "uiClass": "Pod",
+   "commands": [
+    {
+     "commandName": "getName",
+     "nparams": 0
+    }
+   ]
+  },
+  "states": []
+ },
+ {
+  "deviceURL": "io://1234-5678-9012/11111111",
+  "label": "Salon",
+  "uiClass": "RollerShutter",
+  "controllableName": "io:RollerShutterGenericIOComponent",
+  "available": true,
+  "definition": {
+   "uiClass": "RollerShutter",
+   "commands": [
+    {
+     "commandName": "open",
+     "nparams": 0
+    },
+    {
+     "commandName": "close",
+     "nparams": 0
+    },
+    {
+     "commandName": "up",
+     "nparams": 0
+    },
+    {
+     "commandName": "down",
+     "nparams": 0
+    },
+    {
+     "commandName": "stop",
+     "nparams": 0
+    },
+    {
+     "commandName": "my",
+     "nparams": 0
+    },
+    {
+     "commandName": "setClosure",
+     "nparams": 0
+    },
+    {
+     "commandName": "setDeployment",
+     "nparams": 0
+    },
+    {
+     "commandName": "setPosition",
+     "nparams": 0
+    }
+   ]
+  },
+  "states": [
+   {
+    "name": "core:ClosureState",
+    "type": 1,
+    "value": 30
+   },
+   {
+    "name": "core:OpenClosedState",
+    "type": 3,
+    "value": "open"
+   },
+   {
+    "name": "core:MovingState",
+    "type": 6,
+    "value": false
+   },
+   {
+    "name": "core:Memorized1PositionState",
+    "type": 1,
+    "value": 43
+   },
+   {
+    "name": "core:StatusState",
+    "type": 3,
+    "value": "available"
+   },
+   {
+    "name": "core:RSSILevelState",
+    "type": 2,
+    "value": 96.0
+   }
+  ]
+ },
+ {
+  "deviceURL": "io://1234-5678-9012/22222222",
+  "label": "Cuisine",
+  "uiClass": "RollerShutter",
+  "controllableName": "io:RollerShutterWithLowSpeedManagementIOComponent",
+  "available": true,
+  "definition": {
+   "uiClass": "RollerShutter",
+   "commands": [
+    {
+     "commandName": "open",
+     "nparams": 0
+    },
+    {
+     "commandName": "close",
+     "nparams": 0
+    },
+    {
+     "commandName": "up",
+     "nparams": 0
+    },
+    {
+     "commandName": "down",
+     "nparams": 0
+    },
+    {
+     "commandName": "stop",
+     "nparams": 0
+    },
+    {
+     "commandName": "my",
+     "nparams": 0
+    },
+    {
+     "commandName": "setClosure",
+     "nparams": 0
+    },
+    {
+     "commandName": "setDeployment",
+     "nparams": 0
+    },
+    {
+     "commandName": "setPosition",
+     "nparams": 0
+    },
+    {
+     "commandName": "setClosureAndLinearSpeed",
+     "nparams": 0
+    }
+   ]
+  },
+  "states": [
+   {
+    "name": "core:ClosureState",
+    "type": 1,
+    "value": 100
+   },
+   {
+    "name": "core:OpenClosedState",
+    "type": 3,
+    "value": "closed"
+   },
+   {
+    "name": "core:Memorized1PositionState",
+    "type": 1,
+    "value": 105
+   },
+   {
+    "name": "core:StatusState",
+    "type": 3,
+    "value": "available"
+   }
+  ]
+ },
+ {
+  "deviceURL": "rts://1234-5678-9012/33333333",
+  "label": "Garage RTS",
+  "uiClass": "RollerShutter",
+  "controllableName": "rts:RollerShutterRTSComponent",
+  "available": true,
+  "definition": {
+   "uiClass": "RollerShutter",
+   "commands": [
+    {
+     "commandName": "open",
+     "nparams": 0
+    },
+    {
+     "commandName": "close",
+     "nparams": 0
+    },
+    {
+     "commandName": "up",
+     "nparams": 0
+    },
+    {
+     "commandName": "down",
+     "nparams": 0
+    },
+    {
+     "commandName": "stop",
+     "nparams": 0
+    },
+    {
+     "commandName": "my",
+     "nparams": 0
+    },
+    {
+     "commandName": "rest",
+     "nparams": 0
+    }
+   ]
+  },
+  "states": []
+ },
+ {
+  "deviceURL": "io://1234-5678-9012/44444444",
+  "label": "Terrasse",
+  "uiClass": "Awning",
+  "controllableName": "io:HorizontalAwningIOComponent",
+  "available": true,
+  "definition": {
+   "uiClass": "Awning",
+   "commands": [
+    {
+     "commandName": "deploy",
+     "nparams": 0
+    },
+    {
+     "commandName": "undeploy",
+     "nparams": 0
+    },
+    {
+     "commandName": "open",
+     "nparams": 0
+    },
+    {
+     "commandName": "close",
+     "nparams": 0
+    },
+    {
+     "commandName": "up",
+     "nparams": 0
+    },
+    {
+     "commandName": "down",
+     "nparams": 0
+    },
+    {
+     "commandName": "stop",
+     "nparams": 0
+    },
+    {
+     "commandName": "my",
+     "nparams": 0
+    },
+    {
+     "commandName": "setDeployment",
+     "nparams": 0
+    },
+    {
+     "commandName": "setClosure",
+     "nparams": 0
+    }
+   ]
+  },
+  "states": [
+   {
+    "name": "core:DeploymentState",
+    "type": 1,
+    "value": 40
+   },
+   {
+    "name": "core:OpenClosedState",
+    "type": 3,
+    "value": "open"
+   }
+  ]
+ },
+ {
+  "deviceURL": "io://1234-5678-9012/55555555",
+  "label": "Porte de garage",
+  "uiClass": "GarageDoor",
+  "controllableName": "io:GarageOpenerIOComponent",
+  "available": true,
+  "definition": {
+   "uiClass": "GarageDoor",
+   "commands": [
+    {
+     "commandName": "open",
+     "nparams": 0
+    },
+    {
+     "commandName": "close",
+     "nparams": 0
+    },
+    {
+     "commandName": "stop",
+     "nparams": 0
+    }
+   ]
+  },
+  "states": [
+   {
+    "name": "core:ClosureState",
+    "type": 1,
+    "value": 100
+   }
+  ]
+ }
+]
