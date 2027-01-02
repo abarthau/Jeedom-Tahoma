@@ -245,15 +245,16 @@ function runGroup($_group, $_logicalId, $_options = array()) {
   foreach (end($exec)['actions'] as $action) {
     $commands[$action['deviceURL']] = array($action['commands'][0]['name'], $action['commands'][0]['parameters']);
   }
+  ksort($commands);
   return array(count($exec) - $before, $commands);
 }
 $cuisine = somfytahoma::byLogicalId(CUISINE, 'somfytahoma');
-check('« Tous les volets » créé, sans le store', array('Tous les volets', array('Mon volet', 'Cuisine', 'Garage RTS')), array($group->getName(), names($group)));
+check('« Tous les volets » créé, sans le store', array('Tous les volets', array('Cuisine', 'Garage RTS', 'Mon volet')), array($group->getName(), names($group)));
 check('un seul ordre pour tous', array(1, array(SALON => array('close', array()), CUISINE => array('close', array()), RTS => array('close', array()))), runGroup($group, 'close'));
 check('position 30 : RTS ignoré', array(1, array(SALON => array('setClosure', array(70)), CUISINE => array('setClosure', array(70)))), runGroup($group, 'set_position', array('slider' => 30)));
 check('position 0 : RTS fermé', array('close', array()), runGroup($group, 'set_position', array('slider' => 0))[1][RTS]);
 $cuisine->setIsEnable(0);
-check('volet désactivé exclu', array('Mon volet', 'Garage RTS'), names($group));
+check('volet désactivé exclu', array('Garage RTS', 'Mon volet'), names($group));
 $cuisine->setIsEnable(1);
 server(array('events' => array(
   array('name' => 'DeviceStateChangedEvent', 'deviceURL' => SALON, 'deviceStates' => array(array('name' => 'core:ClosureState', 'type' => 1, 'value' => '50'), array('name' => 'core:OpenClosedState', 'type' => 3, 'value' => 'open'))),
@@ -333,6 +334,11 @@ echo "Mise à niveau depuis la 1.0.0\n";
 cmd::$all = array_values(array_filter(cmd::$all, function ($_cmd) {
   return $_cmd->getLogicalId() != 'failed';
 }));
+foreach (cmd::$all as $cmd) {
+  unset($cmd->data['Display']);
+}
+$salon->getCmd('action', 'refresh')->setDisplay('icon', '<i class="mon-icone"></i>');
+config::$data['iconsAdded'] = 0;
 eqLogic::$all = array_values(array_filter(eqLogic::$all, function ($_eqLogic) {
   return !($_eqLogic instanceof somfytahoma) || !$_eqLogic->isGroup();
 }));
@@ -340,6 +346,25 @@ config::$data['allGroupCreated'] = 0;
 somfytahoma::upgrade();
 $last = end(eqLogic::$all);
 check('commande et groupe ajoutés', array(0, 'Tous les volets'), array(info(SALON, 'failed'), $last->getName()));
+
+$icon = function ($_type, $_logicalId) use ($salon) {
+  $cmd = $salon->getCmd($_type, $_logicalId);
+  return array($cmd->getDisplay('icon'), $cmd->getDisplay('showIconAndNamedashboard'));
+};
+check('symbole seul sur les boutons', array('<i class="fas fa-arrow-up"></i>', ''), $icon('action', 'open'));
+check('symbole et nom ailleurs', array('<i class="fas fa-signal"></i>', 1), $icon('info', 'rssi'));
+check('symbole déjà choisi conservé', array('<i class="mon-icone"></i>', ''), $icon('action', 'refresh'));
+$missing = array();
+foreach (cmd::$all as $cmd) {
+  // Un équipement supprimé plus haut laisse ses commandes dans le simulateur
+  if (is_object($cmd->getEqLogic()) && $cmd->getDisplay('icon') == '') {
+    $missing[] = $cmd->getLogicalId();
+  }
+}
+check('aucune commande sans symbole', array(), $missing);
+$salon->getCmd('info', 'rssi')->setDisplay('icon', '');
+somfytahoma::upgrade();
+check('symbole retiré par l\'utilisateur : pas remis', '', $icon('info', 'rssi')[0]);
 
 echo "Tuile et Santé\n";
 $html = $salon->toHtml('dashboard');
@@ -370,11 +395,48 @@ $cuisine->setConfiguration('flapColor', 'wood_light');
 $cuisine->checkAndUpdateCmd('available', 0);
 check('santé : volets injoignables', array(1, 'Cuisine', false), array(somfytahoma::health()[1]['result'], somfytahoma::health()[1]['advice'], somfytahoma::health()[1]['state']));
 
+echo "Widgets de groupe\n";
+$last->setConfiguration('tile', array('layout' => 'windows', 'width' => '640', 'height' => '220', 'columns' => '2', 'title' => 'Étage <ouest>', 'background' => '#102030', 'opacity' => '50', 'text' => 'rouge;}', 'hideSlider' => '1', 'memberButtons' => '1', 'click' => 'toggle', 'winHeight' => 'abc'));
+$last->setConfiguration('memberOrder', array($salon->getId() => '1', $cuisine->getId() => '', somfytahoma::byLogicalId(RTS, 'somfytahoma')->getId() => '2'));
+$last->setConfiguration('memberName', array($salon->getId() => 'Chambre "A"'));
+check('ordre choisi', array('Mon volet', 'Garage RTS', 'Cuisine'), names($last));
+$html = $last->toHtml('dashboard');
+check('un dessin par volet', 3, substr_count($html, 'class="stWindow"'));
+check('taille verrouillée en pixels', true, strpos($html, 'min-width:640px !important;max-width:640px !important;min-height:220px !important;max-height:220px !important;') !== false);
+check('poignée de redimensionnement retirée', false, strpos($html, 'allowResize'));
+check('taille ignorée sur mobile', false, strpos($last->toHtml('mobile'), '640px'));
+check('fond translucide', true, strpos($html, 'rgba(16,32,48,0.5)') !== false);
+check('valeurs invalides écartées', array(false, false), array(strpos($html, 'rouge'), strpos($html, '--st-win-height:abc')));
+check('titre et noms échappés', array(true, true, false), array(strpos($html, 'Étage &lt;ouest&gt;') !== false, strpos($html, 'Chambre &quot;A&quot;') !== false, strpos($html, '<ouest>')));
+check('boutons par volet et de groupe', 4 * 4, substr_count($html, 'class="stBtn'));
+check('curseur masqué', 0, substr_count($html, 'class="stSlider"'));
+check('tous les repères remplacés', 0, preg_match_all('/#[a-z_]+#/i', $html));
+$preview = $last->previewHtml(array('tile' => array('layout' => 'list')));
+check('aperçu : réglages non sauvegardés appliqués', true, strpos($preview, 'stLayout-list') !== false);
+check('aperçu : invisible pour la sauvegarde Jeedom', 0, preg_match('/class="(eqLogic|cmd)[ "]/', $preview));
+$empty = new somfytahoma();
+$empty->setEqType_name('somfytahoma');
+$empty->setName('Vide');
+$empty->save();
+$empty->setConfiguration('tile', array('layout' => 'windows'));
+check('groupe vide affichable', true, strpos($empty->toHtml('dashboard'), '--st-columns:1;') !== false);
+
 if (isset($argv[1])) {
   // php tests/run.php fichier.html : enregistre des tuiles d'exemple, à ouvrir dans un navigateur
   file_put_contents($argv[1], implode("\n", array_map(function ($_eqLogic) {
     return $_eqLogic->toHtml('dashboard');
   }, array($salon, $cuisine, somfytahoma::byLogicalId(RTS, 'somfytahoma'), somfytahoma::byLogicalId(TERRASSE, 'somfytahoma'), $last))));
+  // Le même groupe dans d'autres présentations
+  $styles = array(
+    array('layout' => 'windows', 'width' => 420, 'height' => 180, 'transparent' => 1, 'hideTitle' => 1, 'hideButtons' => 1, 'hideSlider' => 1, 'hideStatus' => 1, 'frame' => '#8a5a2b', 'sky' => '#22304a', 'click' => 'toggle', 'gap' => 18),
+    array('layout' => 'list', 'width' => 300, 'memberButtons' => 1, 'background' => '#24425c', 'text' => '#ffffff', 'button' => '#f4b52e', 'radius' => 18, 'hideSlider' => 1),
+    array('layout' => 'windows'),
+    array('width' => 150, 'height' => 120, 'hideSlider' => 1, 'hideButtons' => 1, 'hideRefresh' => 1),
+  );
+  foreach ($styles as $index => $style) {
+    $last->setConfiguration('tile', $style);
+    file_put_contents($argv[1], "\n" . str_replace('__1__', "__s{$index}__", $last->toHtml('dashboard')), FILE_APPEND);
+  }
 }
 
 echo "\n$count vérifications, $failures échec(s)\n";

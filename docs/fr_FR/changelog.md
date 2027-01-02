@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+- **Widgets paramétrables** : nouvel onglet **Tuile** sur chaque volet et chaque groupe. Trois présentations (compacte, façade, liste), taille au pixel près, éléments à masquer, couleurs, fond transparent.
+- **Groupes** : ordre et nom court de chaque volet, boutons par volet, clic sur un dessin pour ouvrir ou fermer.
+- **Aperçu** de la tuile dans la page de chaque équipement, mis à jour pendant les réglages.
+- **Symboles** sur toutes les commandes. Ceux que vous aviez choisis sont conservés.
+
+À savoir : les volets d'un groupe sont maintenant classés par ordre alphabétique, sauf si vous choisissez un ordre.
+
 ## 1.1.0
 
 - **Groupes de volets** : « Tous les volets » est créé automatiquement, et vous pouvez composer les vôtres. Un groupe envoie un seul ordre à la box.

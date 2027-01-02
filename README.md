@@ -22,7 +22,7 @@
 - **Retour d'état** : position, mouvement, disponibilité, signal radio et batterie, y compris quand le volet est manœuvré à la télécommande.
 - **Groupes** : « Tous les volets » est créé automatiquement, et vous composez les vôtres. La box reçoit un seul ordre pour tout le groupe.
 - **Alertes d'échec** : un message Jeedom indique le volet et la raison, et une info « En échec » est utilisable en scénario.
-- **Tuile compacte** : dessin du volet, boutons et curseur. Sept couleurs, dont trois bois, ou une couleur personnalisée.
+- **Widgets paramétrables** pour vos designs : compact, façade ou liste, taille en pixels, couleurs et fond transparent, avec aperçu. Sept couleurs de volet, dont trois bois, ou une couleur personnalisée.
 - **Page Santé** : l'état de la connexion et de chaque volet.
 
 Les moteurs **RTS** sont pilotables, mais cette radio à sens unique ne donne aucun retour d'état. Les portes de garage et les portails ne sont pas pris en charge.

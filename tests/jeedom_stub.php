@@ -96,7 +96,8 @@ trait stubObject {
     }
     if (strpos($_method, 'get') === 0) {
       if ($isMap) {
-        return isset($this->data[$key][$_arguments[0]]) ? $this->data[$key][$_arguments[0]] : '';
+        $default = isset($_arguments[1]) ? $_arguments[1] : '';
+        return isset($this->data[$key][$_arguments[0]]) ? $this->data[$key][$_arguments[0]] : $default;
       }
       return isset($this->data[$key]) ? $this->data[$key] : '';
     }
@@ -166,6 +167,11 @@ class eqLogic {
     );
   }
   public function getCmd($_type = null, $_logicalId = null) {
+    if ($_type === null) {
+      return array_values(array_filter(cmd::$all, function ($_cmd) {
+        return $_cmd->getEqLogic_id() == $this->getId();
+      }));
+    }
     foreach (cmd::$all as $cmd) {
       if ($cmd->getEqLogic_id() == $this->getId() && $cmd->getType() == $_type && $cmd->getLogicalId() == $_logicalId) {
         return $cmd;

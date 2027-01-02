@@ -64,14 +64,40 @@ Un volet RTS du groupe ignore une position intermédiaire, mais il suit 0 % et 1
 
 ## Tuile
 
-Chaque volet a une tuile compacte. Pour en retirer un bouton ou le curseur, décochez **Afficher** sur la commande correspondante. Pour retrouver l'affichage standard de Jeedom, désactivez le template de widget dans la **Configuration avancée** de l'équipement.
+L'onglet **Tuile** de chaque volet et de chaque groupe règle son apparence. L'**aperçu**, visible aussi dans l'onglet **Equipement**, suit vos réglages avant la sauvegarde. Il ne commande jamais les volets.
+
+| Présentation | Affichage |
+| --- | --- |
+| Compacte | Un dessin et l'état. Pour un groupe, le dessin montre la position moyenne |
+| Façade | Un dessin par volet, côte à côte ou en grille (**Volets par ligne**) |
+| Liste | Une ligne par volet |
+
+Vous pouvez aussi :
+
+- masquer le titre, les noms, les positions, l'état, les boutons ou le curseur ;
+- ajouter des boutons à chaque volet d'un groupe ;
+- ouvrir ou fermer un volet en cliquant sur son dessin (un clic pendant le mouvement l'arrête). Sans effet sur un volet RTS, dont la position est inconnue ;
+- choisir les couleurs, l'opacité du fond, l'arrondi, l'espacement et la taille du texte.
+
+Pour retirer un seul bouton, décochez **Afficher** sur la commande correspondante. Un symbole changé sur la commande l'est aussi dans la tuile. Pour retrouver l'affichage standard de Jeedom, désactivez le template de widget dans la **Configuration avancée** de l'équipement.
+
+### Taille en pixels
+
+Remplissez **Largeur × hauteur**. La tuile garde alors exactement cette taille, et la redimensionner à la souris n'a plus d'effet. Laissez les champs vides pour garder la souris. Sur le dashboard, Jeedom place les tuiles sur une grille : une taille libre peut laisser un espace autour de la tuile. La version mobile ignore cette taille.
+
+### Exemple : l'étage, côté ouest
+
+1. **Ajouter un groupe**, nommé « Étage ouest ».
+2. Cochez les volets, donnez-leur un nom court et un **ordre** de gauche à droite.
+3. Onglet **Tuile** : présentation **Façade**, 420 × 180 px, fond **Transparent**, et masquez ce qui est inutile.
+4. Sauvegardez, puis ajoutez l'équipement « Étage ouest » à votre design.
 
 ### Couleur du volet
 
 Le volet dessiné dans la tuile peut être gris clair, blanc, gris anthracite, marron, bois clair, bois chêne doré, bois foncé (noyer) ou d'une couleur personnalisée.
 
 - **Pour tous les volets** : configuration du plugin, **Couleur des volets dans les tuiles**.
-- **Pour un seul volet ou un groupe** : page de l'équipement, **Couleur dans la tuile**. Ce choix passe avant celui du plugin.
+- **Pour un seul volet ou un groupe** : onglet **Tuile**, **Couleurs**, **Volets**. Ce choix passe avant celui du plugin. La couleur d'un groupe s'applique à tous ses volets dans sa tuile ; sans couleur, chacun garde la sienne.
 
 Rechargez le tableau de bord après un changement de la couleur par défaut. Un store banne garde sa toile rayée, sauf si vous lui choisissez une couleur.
 

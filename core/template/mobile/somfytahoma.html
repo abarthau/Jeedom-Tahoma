@@ -1,101 +1,151 @@
-<div class="eqLogic eqLogic-widget #class# #category#" data-eqLogic_id="#id#" data-eqType="#eqType#" data-version="#version#" data-eqLogic_uid="#uid#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" style="#style#">
+<div class="eqLogic eqLogic-widget #st_class# #class# #category#" data-eqLogic_id="#id#" data-eqType="#eqType#" data-version="#version#" data-eqLogic_uid="#uid#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" style="#style#">
   <span class="cmd refresh pull-right cursor" data-cmd_id="#refresh_id#"><i class="fas fa-sync"></i></span>
   <center>
     <span class="widget-name"><span title="#alert_name#"><i class="#alert_icon#"></i></span> <span>#name_display# <span class="object_name">#object_name#</span></span><br></span>
   </center>
-  <div class="stBody #st_type#" style="#st_style#">
-    <div class="stWindow"><div class="stFlap"></div></div>
-    <div class="stInfo">
-      <div class="stValue"></div>
-      <div class="stStatus"></div>
-    </div>
+  <div class="stTile #st_layout#" style="#st_style#">
+    <div class="stUnits">#st_units#</div>
+    #st_footer#
   </div>
-  <div class="stButtons">#st_buttons#</div>
-  #st_sliders#
   #divGraphInfo#
   <style>
-    .stBody { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 4px 10px; }
-    .stWindow { position: relative; flex: none; width: 58px; height: 58px; overflow: hidden; border: 3px solid currentColor; border-radius: 4px; background: #8cc9ee; }
+    .stWidget { display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden; }
+    .stWidget.stNoTitle .widget-name, .stWidget.stNoTitle > .refresh { display: none !important; }
+    .stWidget .widget-name { flex: none; }
+    .stWidget .widget-name a { color: inherit; }
+    .stTile { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 6px 10px; box-sizing: border-box; font-size: 13px; }
+    .stUnits { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--st-columns), minmax(0, 1fr)); gap: var(--st-gap, 10px); }
+    .stUnit { min-width: 0; min-height: 0; display: flex; align-items: center; }
+    .stWindow { position: relative; flex: none; box-sizing: border-box; overflow: hidden; border: 3px solid var(--st-frame, currentColor); border-radius: 4px; background: var(--st-sky, #8cc9ee); }
     .stFlap { position: absolute; top: 0; left: 0; right: 0; height: 0; background: repeating-linear-gradient(var(--st-slat) 0 2px, var(--st-grain) 2px 3px, var(--st-slat) 3px 7px, var(--st-joint) 7px 8px); transition: height .8s; }
     .stAwning .stFlap { background: repeating-linear-gradient(90deg, var(--st-slat, #f4b52e) 0 8px, #fff 8px 16px); }
-    .stWindow.stUnknown { opacity: .4; }
-    .stInfo { min-width: 90px; text-align: left; }
-    .stValue { font-size: 22px; font-weight: bold; line-height: 1.2; }
-    .stStatus { font-size: 12px; line-height: 1.3; white-space: normal; }
+    .stUnknown .stWindow { opacity: .4; }
+    .stProblem .stWindow { border-color: var(--al-danger-color, #c9302c); }
+    .stClickable .stUnit:not(.stUnknown) .stWindow { cursor: pointer; }
+    .stValue { font-weight: bold; line-height: 1.2; }
+    .stName { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .stStatus { flex: none; font-size: .92em; line-height: 1.3; white-space: normal; text-align: center; }
     .stStatus.stAlert { color: var(--al-danger-color, #c9302c); font-weight: bold; }
-    .stButtons { display: flex; justify-content: center; gap: 6px; padding: 6px 10px; }
-    .stBtn { flex: 1; max-width: 52px; padding: 6px 0; border-radius: 6px; background: rgba(128, 128, 128, .2); color: inherit !important; text-align: center; }
-    .stBtn:hover { background: rgba(128, 128, 128, .4); }
-    .eqLogic-widget input[type=range].stSlider { display: block; width: calc(100% - 24px); margin: 4px 12px 8px; }
+    .stButtons { flex: none; display: flex; justify-content: center; gap: 6px; }
+    .stBtn { flex: 1; max-width: 52px; padding: .45em 0; border-radius: 6px; background: var(--st-button, rgba(128, 128, 128, .2)); color: inherit !important; text-align: center; }
+    .stBtn:hover { filter: brightness(.85); }
+    .stRange { flex: none; display: flex; align-items: center; gap: 8px; }
+    .eqLogic-widget input[type=range].stSlider { flex: 1; min-width: 0; width: auto; margin: 2px 0; }
+
+    .stLayout-compact .stUnit { justify-content: center; gap: min(14px, 5%); }
+    .stLayout-compact .stWindow { width: var(--st-win-width, 58px); height: var(--st-win-height, 58px); }
+    .stLayout-compact .stInfo { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; text-align: left; }
+    .stLayout-compact .stStatus { text-align: left; }
+    .stLayout-compact .stValue { font-size: 1.7em; }
+
+    .stLayout-windows .stUnit { flex-direction: column; gap: 3px; }
+    .stLayout-windows .stWindow { flex: 1 1 var(--st-win-height, 70px); width: var(--st-win-width, 100%); max-width: 100%; min-height: 20px; max-height: var(--st-win-height, none); }
+    .stLayout-windows .stValue { min-height: 1.2em; }
+    .stLayout-windows .stUnit .stButtons { width: 100%; gap: 3px; }
+
+    .stLayout-list .stUnits { gap: var(--st-gap, 6px); }
+    .stLayout-list .stUnit { gap: 8px; }
+    .stLayout-list .stWindow { width: var(--st-win-width, 34px); height: var(--st-win-height, 28px); border-width: 2px; }
+    .stLayout-list .stName { flex: 1; text-align: left; }
+    .stLayout-list .stUnit .stButtons { width: 45%; gap: 3px; }
   </style>
   <script>
     (function() {
-      var tile = document.querySelector('.eqLogic[data-eqLogic_uid="#uid#"]')
+      var tile = document.querySelector('[data-eqLogic_uid="#uid#"]')
       if (!tile) return
       var data = #st_data#
-      var infos = data.infos
       var text = data.text
 
-      function value(_name) {
-        return infos[_name] ? infos[_name].value : ''
+      function value(_unit, _name) {
+        return _unit.infos[_name] ? _unit.infos[_name].value : ''
       }
 
-      function known(_name) {
-        return value(_name) !== '' && value(_name) !== null && !isNaN(value(_name))
+      function known(_unit, _name) {
+        var current = value(_unit, _name)
+        return current !== '' && current !== null && !isNaN(current)
+      }
+
+      function position(_unit) {
+        if (known(_unit, 'position')) return Number(value(_unit, 'position'))
+        if (known(_unit, 'opened')) return Number(value(_unit, 'opened')) * 100
+        return null
+      }
+
+      function isMoving(_unit) {
+        return Number(value(_unit, 'moving')) == 1 || value(_unit, 'execution') == text.running
+      }
+
+      // État d'un volet, ou du groupe entier si _isGroup
+      function describe(_unit, _isGroup) {
+        var current = position(_unit)
+        if (_isGroup && data.count == 0) return { text: text.empty }
+        if (isMoving(_unit)) return { text: text.moving }
+        if (known(_unit, 'available') && Number(value(_unit, 'available')) == 0) {
+          return { text: _isGroup ? text.groupUnavailable : text.unavailable, alert: true }
+        }
+        if (Number(value(_unit, 'failed')) == 1) {
+          return { text: _isGroup ? text.groupFailed : (value(_unit, 'execution') || text.failed), alert: true }
+        }
+        if (_isGroup && known(_unit, 'open_count')) {
+          var count = Number(value(_unit, 'open_count'))
+          return { text: count == 0 ? text.allClosed : count + ' ' + text.openCount + ' ' + data.count }
+        }
+        if (current === null) return { text: text.unknown }
+        if (_unit.awning) return { text: current == 0 ? text.folded : text.deployed }
+        return { text: current == 0 ? text.closed : text.opened }
+      }
+
+      function showStatus(_element, _status) {
+        if (!_element) return
+        _element.textContent = _status.text
+        _element.classList.toggle('stAlert', _status.alert === true)
       }
 
       function display() {
-        var position = null
-        if (known('position')) position = Number(value('position'))
-        else if (known('opened')) position = Number(value('opened')) * 100
-
-        // Volet : le tablier descend en fermant. Store banne : la toile descend en se déployant.
-        var isAwning = tile.querySelector('.stBody').classList.contains('stAwning')
-        var flap = position === null ? 50 : (isAwning ? position : 100 - position)
-        tile.querySelector('.stFlap').style.height = flap + '%'
-        tile.querySelector('.stWindow').classList.toggle('stUnknown', position === null)
-        tile.querySelector('.stValue').textContent = known('position') ? position + ' %' : ''
-
-        var status = text.unknown
-        var alert = false
-        if (data.isGroup && data.group == 0) {
-          status = text.empty
-        } else if (Number(value('moving')) == 1 || value('execution') == text.running) {
-          status = text.moving
-        } else if (known('available') && Number(value('available')) == 0) {
-          status = text.unavailable
-          alert = true
-        } else if (Number(value('failed')) == 1) {
-          status = value('execution') || text.failed
-          alert = true
-        } else if (data.isGroup && known('open_count')) {
-          status = Number(value('open_count')) == 0 ? text.allClosed : value('open_count') + ' ' + text.openCount + ' ' + data.group
-        } else if (position !== null) {
-          status = position == 0 ? text.closed : text.opened
-        }
-        var element = tile.querySelector('.stStatus')
-        element.textContent = status
-        element.classList.toggle('stAlert', alert)
+        tile.querySelectorAll('.stUnit').forEach(function(_element) {
+          var key = _element.getAttribute('data-stunit')
+          var unit = data.units[key]
+          var current = position(unit)
+          var status = describe(unit, key == 'main' && data.isGroup)
+          // Volet : le tablier descend en fermant. Store banne : la toile descend en se déployant.
+          var flap = current === null ? 50 : (unit.awning ? current : 100 - current)
+          _element.querySelector('.stFlap').style.height = flap + '%'
+          _element.classList.toggle('stUnknown', current === null)
+          _element.classList.toggle('stProblem', status.alert === true)
+          _element.querySelector('.stWindow').title = (unit.name ? unit.name + ' : ' : '') + status.text
+          var element = _element.querySelector('.stValue')
+          if (element) element.textContent = known(unit, 'position') ? current + ' %' : ''
+          showStatus(_element.querySelector('.stStatus'), status)
+        })
+        showStatus(tile.querySelector('.stTile > .stStatus'), describe(data.main, data.isGroup))
       }
 
-      function onUpdate(_id, _callback) {
+      function listen(_group, _key, _name) {
+        var id = (_group == 'main' ? data.main : data.units[_key]).infos[_name].id
+        // Jeedom ignore une fonction au texte identique à une fonction déjà inscrite :
+        // chaque information a donc la sienne, propre à cette tuile.
+        var callback = new Function('_options', "document.dispatchEvent(new CustomEvent('st#uid#', { detail: { group: '" + _group + "', key: '" + _key + "', name: '" + _name + "', value: _options.value } }))")
         if (typeof jeedom.cmd.addUpdateFunction == 'function') {
-          jeedom.cmd.addUpdateFunction(_id, _callback)
+          jeedom.cmd.addUpdateFunction(id, callback)
         } else {
-          jeedom.cmd.update[_id] = _callback
+          jeedom.cmd.update[id] = callback
         }
       }
-
-      // Jeedom ignore une fonction au texte identique à une fonction déjà inscrite :
-      // chaque information a donc la sienne, propre à cette tuile.
-      Object.keys(infos).forEach(function(_name) {
-        onUpdate(infos[_name].id, new Function('_options', "document.dispatchEvent(new CustomEvent('st#uid#', { detail: { name: '" + _name + "', value: _options.value } }))"))
+      Object.keys(data.main.infos).forEach(function(_name) {
+        listen('main', '', _name)
+      })
+      Object.keys(data.units).forEach(function(_key) {
+        Object.keys(data.units[_key].infos).forEach(function(_name) {
+          listen('unit', _key, _name)
+        })
       })
       document.addEventListener('st#uid#', function(_event) {
-        infos[_event.detail.name].value = _event.detail.value
-        if (_event.detail.name == 'position') {
-          var slider = tile.querySelector('.stSlider[data-stinfo="' + infos.position.id + '"]')
-          if (slider && !slider.matches(':active')) slider.value = _event.detail.value
+        var detail = _event.detail
+        var unit = detail.group == 'main' ? data.main : data.units[detail.key]
+        unit.infos[detail.name].value = detail.value
+        if (detail.group == 'main') {
+          var slider = tile.querySelector('.stSlider[data-stinfo="' + detail.name + '"]')
+          if (slider && !slider.matches(':active')) slider.value = detail.value
         }
         display()
       })
@@ -113,6 +163,18 @@
           jeedom.cmd.execute({ id: _slider.getAttribute('data-stcmd'), value: { slider: _slider.value } })
         })
       })
+      if (data.click) {
+        tile.querySelectorAll('.stUnit').forEach(function(_element) {
+          _element.querySelector('.stWindow').addEventListener('click', function() {
+            var unit = data.units[_element.getAttribute('data-stunit')]
+            var current = position(unit)
+            // Sans retour d'état (RTS), impossible de savoir s'il faut ouvrir ou fermer
+            if (current === null) return
+            var action = unit.actions[isMoving(unit) ? 'stop' : (current > 0 ? 'close' : 'open')]
+            if (action) jeedom.cmd.execute({ id: action.id })
+          })
+        })
+      }
 
       var refresh = tile.querySelector('.refresh')
       if ('#refresh_id#' != '') {

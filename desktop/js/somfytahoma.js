@@ -118,11 +118,91 @@ function printEqLogic(_eqLogic) {
   $('.somfytahomaDevice').toggle(!isGroup)
   $('.somfytahomaGroup').toggle(isGroup)
   $('.somfytahomaAll').toggle(isAll)
-  $('.somfytahomaMembers').toggle(!isAll)
+  $('.somfytahomaGroup .somfytahomaMembers').toggle(!isAll)
   $('#in_somfytahomaCustom').toggle(configuration.flapColor == 'custom')
+  document.querySelectorAll('#tiletab .stColorText').forEach(syncColorPicker)
+  document.getElementById('div_somfytahomaPreview').innerHTML = ''
+  refreshTilePreview()
 }
 
 /* Le choix libre de la couleur n'apparaît que pour « Couleur personnalisée » */
 document.getElementById('sel_somfytahomaColor').addEventListener('change', function () {
   $('#in_somfytahomaCustom').toggle(this.value == 'custom')
+})
+
+/* Une couleur vide signifie « celle du thème », ce qu'un sélecteur de couleur ne sait pas exprimer :
+   le champ texte porte la valeur, le sélecteur ne fait que la remplir. */
+function syncColorPicker(_text) {
+  if (/^#[0-9a-f]{6}$/i.test(_text.value)) {
+    _text.parentNode.querySelector('.stColorPick').value = _text.value
+  }
+}
+
+document.querySelectorAll('#tiletab .stColorPick').forEach(function (_pick) {
+  _pick.addEventListener('input', function () {
+    var text = _pick.parentNode.querySelector('.stColorText')
+    text.value = _pick.value
+    text.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+})
+
+/* Réglages affichés à l'écran, sauvegardés ou non */
+function readTileConfiguration() {
+  var configuration = {}
+  document.querySelectorAll('#tiletab .eqLogicAttr, .somfytahomaGroup .eqLogicAttr').forEach(function (_field) {
+    var group = _field.getAttribute('data-l2key')
+    var key = _field.getAttribute('data-l3key')
+    var value = _field.type == 'checkbox' ? (_field.checked ? '1' : '0') : _field.value
+    if (key === null) {
+      configuration[group] = value
+    } else {
+      configuration[group] = configuration[group] || {}
+      configuration[group][key] = value
+    }
+  })
+  return configuration
+}
+
+var tilePreviewTimer = null
+var tilePreviewRequest = 0
+
+function refreshTilePreview() {
+  clearTimeout(tilePreviewTimer)
+  tilePreviewTimer = setTimeout(function () {
+    var id = document.querySelector('.eqLogicAttr[data-l1key="id"]').value
+    if (id == '') {
+      return
+    }
+    var request = ++tilePreviewRequest
+    $.ajax({
+      type: 'POST',
+      url: 'plugins/somfytahoma/core/ajax/somfytahoma.ajax.php',
+      data: { action: 'preview', id: id, configuration: JSON.stringify(readTileConfiguration()) },
+      dataType: 'json',
+      global: false,
+      success: function (data) {
+        // Une réponse lente ne doit pas écraser un aperçu plus récent
+        if (request != tilePreviewRequest) {
+          return
+        }
+        if (data.state != 'ok') {
+          $('#div_somfytahomaPreview').text(data.result)
+          return
+        }
+        $('#div_somfytahomaPreview').html(data.result || '{{Activez et sauvegardez l\'équipement pour voir sa tuile.}}')
+      }
+    })
+  }, 400)
+}
+
+/* Un seul aperçu, déplacé dans l'onglet ouvert (Equipement ou Tuile) */
+document.querySelectorAll('.nav-tabs a[href="#eqlogictab"], .nav-tabs a[href="#tiletab"]').forEach(function (_tab) {
+  _tab.addEventListener('click', function () {
+    document.querySelector(_tab.getAttribute('href') + ' .somfytahomaPreviewSlot').appendChild(document.getElementById('div_somfytahomaPreviewBlock'))
+  })
+})
+
+;['input', 'change'].forEach(function (_type) {
+  document.getElementById('tiletab').addEventListener(_type, refreshTilePreview)
+  document.querySelector('div.somfytahomaGroup').addEventListener(_type, refreshTilePreview)
 })

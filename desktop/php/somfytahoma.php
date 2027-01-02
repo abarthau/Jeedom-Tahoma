@@ -85,6 +85,7 @@ $eqLogics = eqLogic::byType($plugin->getId());
 		<ul class="nav nav-tabs" role="tablist">
 			<li role="presentation"><a href="#" class="eqLogicAction" aria-controls="home" role="tab" data-toggle="tab" data-action="returnToThumbnailDisplay"><i class="fas fa-arrow-circle-left"></i></a></li>
 			<li role="presentation" class="active"><a href="#eqlogictab" aria-controls="home" role="tab" data-toggle="tab"><i class="fas fa-tachometer-alt"></i> {{Equipement}}</a></li>
+			<li role="presentation"><a href="#tiletab" aria-controls="home" role="tab" data-toggle="tab"><i class="fas fa-palette"></i> {{Tuile}}</a></li>
 			<li role="presentation"><a href="#commandtab" aria-controls="home" role="tab" data-toggle="tab"><i class="fas fa-list"></i> {{Commandes}}</a></li>
 		</ul>
 		<div class="tab-content">
@@ -174,30 +175,32 @@ $eqLogics = eqLogic::byType($plugin->getId());
 									<label class="col-sm-4 control-label">{{Volets du groupe}}</label>
 									<div class="col-sm-8"><span class="help-block">{{Tous les volets actifs, y compris ceux ajoutés plus tard. Les stores, pergolas et fenêtres n'en font pas partie.}}</span></div>
 								</div>
-								<div class="form-group somfytahomaMembers">
-									<label class="col-sm-4 control-label">{{Volets du groupe}}</label>
-									<div class="col-sm-8">
+								<table class="table table-condensed">
+									<thead>
+										<tr>
+											<th class="somfytahomaMembers">{{Inclure}}</th>
+											<th>{{Volet}}</th>
+											<th>{{Nom dans la tuile}}</th>
+											<th style="width:80px;">{{Ordre}}</th>
+										</tr>
+									</thead>
+									<tbody>
 										<?php
 										foreach ($eqLogics as $eqLogic) {
-											if (!$eqLogic->isGroup()) {
-												echo '<label class="checkbox-inline" style="display:block;margin-left:0;"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="member" data-l3key="' . $eqLogic->getId() . '">' . $eqLogic->getHumanName() . '</label>';
+											if ($eqLogic->isGroup()) {
+												continue;
 											}
+											$id = $eqLogic->getId();
+											echo '<tr' . ($eqLogic->isShutter() ? '' : ' class="somfytahomaMembers"') . '>';
+											echo '<td class="somfytahomaMembers"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="member" data-l3key="' . $id . '"></td>';
+											echo '<td>' . $eqLogic->getHumanName() . '</td>';
+											echo '<td><input type="text" class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="memberName" data-l3key="' . $id . '" placeholder="' . htmlspecialchars($eqLogic->getName(), ENT_QUOTES) . '"></td>';
+											echo '<td><input type="number" class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="memberOrder" data-l3key="' . $id . '"></td>';
+											echo '</tr>';
 										}
 										?>
-									</div>
-								</div>
-							</div>
-							<div class="form-group">
-								<label class="col-sm-4 control-label">{{Couleur dans la tuile}}</label>
-								<div class="col-sm-4">
-									<select class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="flapColor" id="sel_somfytahomaColor">
-										<option value="">{{Par défaut}}</option>
-										<?php echo somfytahoma::colorOptions(); ?>
-									</select>
-								</div>
-								<div class="col-sm-2">
-									<input type="color" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="flapCustom" id="in_somfytahomaCustom" style="display:none;padding:2px;">
-								</div>
+									</tbody>
+								</table>
 							</div>
 							<div class="form-group">
 								<label class="col-sm-4 control-label">{{Description}}</label>
@@ -205,10 +208,111 @@ $eqLogics = eqLogic::byType($plugin->getId());
 									<textarea class="form-control eqLogicAttr autogrow" data-l1key="comment"></textarea>
 								</div>
 							</div>
+							<div class="somfytahomaPreviewSlot">
+								<div id="div_somfytahomaPreviewBlock">
+									<legend><i class="fas fa-eye"></i> {{Aperçu}}</legend>
+									<span class="help-block">{{L'aperçu suit vos réglages, sans commander les volets. Sauvegardez pour les appliquer.}}</span>
+									<div id="div_somfytahomaPreview" style="overflow:auto;padding:20px;pointer-events:none;background:repeating-conic-gradient(rgba(128,128,128,.25) 0 25%, transparent 0 50%) 0 0/20px 20px;"></div>
+								</div>
+							</div>
 						</div>
 					</fieldset>
 				</form>
 			</div><!-- /.tabpanel #eqlogictab-->
+
+			<!-- Onglet de présentation de la tuile -->
+			<div role="tabpanel" class="tab-pane" id="tiletab">
+				<form class="form-horizontal">
+					<fieldset>
+						<div class="col-lg-6">
+							<legend><i class="fas fa-th-large"></i> {{Disposition}}</legend>
+							<div class="form-group">
+								<label class="col-sm-4 control-label">{{Présentation}}</label>
+								<div class="col-sm-7"><select class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="tile" data-l3key="layout"><option value="">{{Compacte : un dessin et l'état}}</option><option value="windows">{{Façade : un dessin par volet, côte à côte}}</option><option value="list">{{Liste : une ligne par volet}}</option></select></div>
+							</div>
+							<div class="form-group">
+								<label class="col-sm-4 control-label">{{Largeur × hauteur (px)}} <sup><i class="fas fa-question-circle tooltips" title="{{Taille exacte de la tuile, dans les designs et sur le dashboard. Laissez vide pour redimensionner à la souris.}}"></i></sup></label>
+								<div class="col-sm-7"><input type="number" min="40" max="4000" class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="tile" data-l3key="width" placeholder="{{auto}}" style="display:inline-block;width:90px;"> × <input type="number" min="40" max="4000" class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="tile" data-l3key="height" placeholder="{{auto}}" style="display:inline-block;width:90px;"></div>
+							</div>
+							<div class="form-group">
+								<label class="col-sm-4 control-label">{{Volets par ligne}} <sup><i class="fas fa-question-circle tooltips" title="{{Présentation Façade : nombre de colonnes de la grille.}}"></i></sup></label>
+								<div class="col-sm-7"><input type="number" min="1" max="50" class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="tile" data-l3key="columns" placeholder="{{tous}}" style="display:inline-block;width:90px;"></div>
+							</div>
+							<div class="form-group">
+								<label class="col-sm-4 control-label">{{Dessin : largeur × hauteur (px)}} <sup><i class="fas fa-question-circle tooltips" title="{{Vide : en présentation Façade, les dessins remplissent la tuile.}}"></i></sup></label>
+								<div class="col-sm-7"><input type="number" min="10" max="4000" class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="tile" data-l3key="winWidth" placeholder="{{auto}}" style="display:inline-block;width:90px;"> × <input type="number" min="10" max="4000" class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="tile" data-l3key="winHeight" placeholder="{{auto}}" style="display:inline-block;width:90px;"></div>
+							</div>
+							<div class="form-group">
+								<label class="col-sm-4 control-label">{{Espacement (px)}}</label>
+								<div class="col-sm-7"><input type="number" min="0" max="200" class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="tile" data-l3key="gap" placeholder="{{auto}}" style="display:inline-block;width:90px;"></div>
+							</div>
+							<div class="form-group">
+								<label class="col-sm-4 control-label">{{Taille du texte (px)}}</label>
+								<div class="col-sm-7"><input type="number" min="6" max="80" class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="tile" data-l3key="fontSize" placeholder="{{auto}}" style="display:inline-block;width:90px;"></div>
+							</div>
+							<legend><i class="fas fa-eye-slash"></i> {{Contenu}}</legend>
+							<div class="form-group">
+								<label class="col-sm-4 control-label">{{Titre}}</label>
+								<div class="col-sm-7"><input type="text" class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="tile" data-l3key="title" placeholder="{{Nom de l'équipement}}"></div>
+							</div>
+							<div class="form-group">
+								<label class="col-sm-4 control-label">{{Masquer}}</label>
+								<div class="col-sm-7"><label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="tile" data-l3key="hideTitle">{{Titre}}</label> <label class="checkbox-inline somfytahomaGroup"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="tile" data-l3key="hideNames">{{Noms des volets}}</label> <label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="tile" data-l3key="hideValue">{{Positions}}</label> <label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="tile" data-l3key="hideStatus">{{État}}</label> <label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="tile" data-l3key="hideButtons">{{Boutons}}</label> <label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="tile" data-l3key="hideSlider">{{Curseur}}</label> <label class="checkbox-inline somfytahomaDevice"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="tile" data-l3key="hideRefresh">{{Rafraîchir}}</label></div>
+							</div>
+							<div class="form-group somfytahomaGroup">
+								<label class="col-sm-4 control-label">{{Boutons par volet}} <sup><i class="fas fa-question-circle tooltips" title="{{Présentations Façade et Liste.}}"></i></sup></label>
+								<div class="col-sm-7"><label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="tile" data-l3key="memberButtons">{{Afficher}}</label></div>
+							</div>
+							<div class="form-group">
+								<label class="col-sm-4 control-label">{{Clic sur un dessin}} <sup><i class="fas fa-question-circle tooltips" title="{{Sans effet sur un volet RTS, dont la position est inconnue.}}"></i></sup></label>
+								<div class="col-sm-7"><select class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="tile" data-l3key="click"><option value="">{{Ne fait rien}}</option><option value="toggle">{{Ouvre ou ferme, et arrête pendant le mouvement}}</option></select></div>
+							</div>
+							<legend><i class="fas fa-palette"></i> {{Couleurs}}</legend>
+							<div class="form-group">
+								<label class="col-sm-4 control-label">{{Volets}} <sup><i class="fas fa-question-circle tooltips" title="{{Dans un groupe en Façade ou en Liste, « Par défaut » laisse à chaque volet sa propre couleur.}}"></i></sup></label>
+								<div class="col-sm-7">
+									<select class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="flapColor" id="sel_somfytahomaColor" style="display:inline-block;width:70%;">
+										<option value="">{{Par défaut}}</option>
+										<?php echo somfytahoma::colorOptions(); ?>
+									</select>
+									<input type="color" class="eqLogicAttr" data-l1key="configuration" data-l2key="flapCustom" id="in_somfytahomaCustom" style="display:none;width:36px;height:28px;padding:1px;vertical-align:middle;">
+								</div>
+							</div>
+							<div class="form-group">
+								<label class="col-sm-4 control-label">{{Fond}}</label>
+								<div class="col-sm-7"><input type="text" class="eqLogicAttr form-control input-sm stColorText" data-l1key="configuration" data-l2key="tile" data-l3key="background" placeholder="{{thème}}" maxlength="7" style="display:inline-block;width:90px;"> <input type="color" class="stColorPick" style="width:36px;height:28px;padding:1px;vertical-align:middle;"> <label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="tile" data-l3key="transparent">{{Transparent}}</label></div>
+							</div>
+							<div class="form-group">
+								<label class="col-sm-4 control-label">{{Opacité du fond (%)}} <sup><i class="fas fa-question-circle tooltips" title="{{Nécessite une couleur de fond.}}"></i></sup></label>
+								<div class="col-sm-7"><input type="number" min="0" max="100" class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="tile" data-l3key="opacity" placeholder="100" style="display:inline-block;width:90px;"></div>
+							</div>
+							<div class="form-group">
+								<label class="col-sm-4 control-label">{{Texte}}</label>
+								<div class="col-sm-7"><input type="text" class="eqLogicAttr form-control input-sm stColorText" data-l1key="configuration" data-l2key="tile" data-l3key="text" placeholder="{{thème}}" maxlength="7" style="display:inline-block;width:90px;"> <input type="color" class="stColorPick" style="width:36px;height:28px;padding:1px;vertical-align:middle;"></div>
+							</div>
+							<div class="form-group">
+								<label class="col-sm-4 control-label">{{Boutons}}</label>
+								<div class="col-sm-7"><input type="text" class="eqLogicAttr form-control input-sm stColorText" data-l1key="configuration" data-l2key="tile" data-l3key="button" placeholder="{{thème}}" maxlength="7" style="display:inline-block;width:90px;"> <input type="color" class="stColorPick" style="width:36px;height:28px;padding:1px;vertical-align:middle;"></div>
+							</div>
+							<div class="form-group">
+								<label class="col-sm-4 control-label">{{Cadre des fenêtres}}</label>
+								<div class="col-sm-7"><input type="text" class="eqLogicAttr form-control input-sm stColorText" data-l1key="configuration" data-l2key="tile" data-l3key="frame" placeholder="{{thème}}" maxlength="7" style="display:inline-block;width:90px;"> <input type="color" class="stColorPick" style="width:36px;height:28px;padding:1px;vertical-align:middle;"></div>
+							</div>
+							<div class="form-group">
+								<label class="col-sm-4 control-label">{{Ciel}}</label>
+								<div class="col-sm-7"><input type="text" class="eqLogicAttr form-control input-sm stColorText" data-l1key="configuration" data-l2key="tile" data-l3key="sky" placeholder="{{thème}}" maxlength="7" style="display:inline-block;width:90px;"> <input type="color" class="stColorPick" style="width:36px;height:28px;padding:1px;vertical-align:middle;"></div>
+							</div>
+							<div class="form-group">
+								<label class="col-sm-4 control-label">{{Arrondi des coins (px)}}</label>
+								<div class="col-sm-7"><input type="number" min="0" max="200" class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="tile" data-l3key="radius" placeholder="{{auto}}" style="display:inline-block;width:90px;"></div>
+							</div>
+						</div>
+						<div class="col-lg-6">
+							<div class="somfytahomaPreviewSlot"></div>
+						</div>
+					</fieldset>
+				</form>
+			</div><!-- /.tabpanel #tiletab-->
 
 			<!-- Onglet des commandes de l'équipement -->
 			<div role="tabpanel" class="tab-pane" id="commandtab">

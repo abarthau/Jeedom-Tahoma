@@ -14,6 +14,32 @@ class somfytahoma extends eqLogic {
   /** Jeedom autorise la personnalisation de la tuile */
   public static $_widgetPossibility = array('custom' => true);
 
+  /** Symbole de chaque commande */
+  const ICONS = array(
+    'open' => 'fa-arrow-up',
+    'stop' => 'fa-stop',
+    'close' => 'fa-arrow-down',
+    'my' => 'fa-star',
+    'set_position' => 'fa-arrows-alt-v',
+    'set_position_slow' => 'fa-volume-mute',
+    'set_orientation' => 'fa-sliders-h',
+    'refresh' => 'fa-sync',
+    'position' => 'fa-arrows-alt-v',
+    'orientation' => 'fa-sliders-h',
+    'opened' => 'fa-door-open',
+    'open_count' => 'fa-layer-group',
+    'moving' => 'fa-exchange-alt',
+    'my_position' => 'fa-star',
+    'rssi' => 'fa-signal',
+    'battery' => 'fa-battery-three-quarters',
+    'available' => 'fa-link',
+    'execution' => 'fa-history',
+    'failed' => 'fa-exclamation-triangle',
+  );
+
+  /** Ces boutons se comprennent sans leur nom ; les autres commandes gardent symbole et nom */
+  const ICON_ONLY = array('open', 'stop', 'close', 'my');
+
   /** Couleurs du volet dans la tuile : libellé, lame, veinage (bois) ou lame, joint entre les lames */
   const COLORS = array(
     'grey' => array('Gris clair', '#e4e9ed', '#e4e9ed', '#9aa7b1'),
@@ -460,6 +486,15 @@ class somfytahoma extends eqLogic {
         $members[] = $eqLogic;
       }
     }
+    // Ordre choisi dans la page du groupe (celui de la façade, par exemple), puis ordre alphabétique
+    $order = $this->getConfiguration('memberOrder');
+    $rank = function ($_member) use ($order) {
+      $id = $_member->getId();
+      return (is_array($order) && isset($order[$id]) && is_numeric($order[$id])) ? (int) $order[$id] : PHP_INT_MAX;
+    };
+    usort($members, function ($_a, $_b) use ($rank) {
+      return ($rank($_a) <=> $rank($_b)) ?: strnatcasecmp($_a->getName(), $_b->getName());
+    });
     return $members;
   }
 
@@ -518,10 +553,10 @@ class somfytahoma extends eqLogic {
     $this->ensureCmd('position', __('Position moyenne', __FILE__), 'info', 'numeric', $order++, $range + array('generic' => 'FLAP_STATE', 'widget' => 'core::shutter'));
     $this->ensureCmd('opened', __('Au moins un ouvert', __FILE__), 'info', 'binary', $order++, array('visible' => false));
     $this->ensureCmd('open_count', __('Nombre d\'ouverts', __FILE__), 'info', 'numeric', $order++, array('visible' => false));
-    $this->ensureCmd('open', __('Ouvrir', __FILE__), 'action', 'other', $order++, array('generic' => 'FLAP_UP', 'icon' => 'fas fa-arrow-up'));
-    $this->ensureCmd('stop', __('Stop', __FILE__), 'action', 'other', $order++, array('generic' => 'FLAP_STOP', 'icon' => 'fas fa-stop'));
-    $this->ensureCmd('close', __('Fermer', __FILE__), 'action', 'other', $order++, array('generic' => 'FLAP_DOWN', 'icon' => 'fas fa-arrow-down'));
-    $this->ensureCmd('my', __('Position favorite (My)', __FILE__), 'action', 'other', $order++, array('icon' => 'fas fa-star'));
+    $this->ensureCmd('open', __('Ouvrir', __FILE__), 'action', 'other', $order++, array('generic' => 'FLAP_UP'));
+    $this->ensureCmd('stop', __('Stop', __FILE__), 'action', 'other', $order++, array('generic' => 'FLAP_STOP'));
+    $this->ensureCmd('close', __('Fermer', __FILE__), 'action', 'other', $order++, array('generic' => 'FLAP_DOWN'));
+    $this->ensureCmd('my', __('Position favorite (My)', __FILE__), 'action', 'other', $order++, array());
     $this->ensureCmd('set_position', __('Régler la position', __FILE__), 'action', 'slider', $order++, $range + array('generic' => 'FLAP_SLIDER', 'link' => 'position'));
     $this->ensureCmd('available', __('Tous disponibles', __FILE__), 'info', 'binary', $order++, array('visible' => false));
     $this->ensureCmd('failed', __('En échec', __FILE__), 'info', 'binary', $order++, array('visible' => false));
@@ -562,6 +597,7 @@ class somfytahoma extends eqLogic {
       }
     }
     self::ensureAllGroup();
+    self::addMissingIcons();
     self::refreshGroups();
   }
 
@@ -673,16 +709,16 @@ class somfytahoma extends eqLogic {
       ));
     }
     if (isset($actions['open'])) {
-      $this->ensureCmd('open', $isAwning ? __('Déployer', __FILE__) : __('Ouvrir', __FILE__), 'action', 'other', $order++, array('generic' => 'FLAP_UP', 'icon' => 'fas fa-arrow-up'));
+      $this->ensureCmd('open', $isAwning ? __('Déployer', __FILE__) : __('Ouvrir', __FILE__), 'action', 'other', $order++, array('generic' => 'FLAP_UP'));
     }
     if (isset($actions['stop'])) {
-      $this->ensureCmd('stop', __('Stop', __FILE__), 'action', 'other', $order++, array('generic' => 'FLAP_STOP', 'icon' => 'fas fa-stop'));
+      $this->ensureCmd('stop', __('Stop', __FILE__), 'action', 'other', $order++, array('generic' => 'FLAP_STOP'));
     }
     if (isset($actions['close'])) {
-      $this->ensureCmd('close', $isAwning ? __('Rentrer', __FILE__) : __('Fermer', __FILE__), 'action', 'other', $order++, array('generic' => 'FLAP_DOWN', 'icon' => 'fas fa-arrow-down'));
+      $this->ensureCmd('close', $isAwning ? __('Rentrer', __FILE__) : __('Fermer', __FILE__), 'action', 'other', $order++, array('generic' => 'FLAP_DOWN'));
     }
     if (isset($actions['my'])) {
-      $this->ensureCmd('my', __('Position favorite (My)', __FILE__), 'action', 'other', $order++, array('icon' => 'fas fa-star'));
+      $this->ensureCmd('my', __('Position favorite (My)', __FILE__), 'action', 'other', $order++, array());
     }
     if (isset($actions['set_position'])) {
       $this->ensureCmd('set_position', __('Régler la position', __FILE__), 'action', 'slider', $order++, array('unit' => '%', 'generic' => 'FLAP_SLIDER', 'range' => true, 'link' => 'position'));
@@ -720,6 +756,35 @@ class somfytahoma extends eqLogic {
     }
   }
 
+  private static function decorateCmd($_cmd) {
+    $logicalId = $_cmd->getLogicalId();
+    if (!isset(self::ICONS[$logicalId]) || $_cmd->getDisplay('icon') != '') {
+      return false;
+    }
+    $_cmd->setDisplay('icon', '<i class="fas ' . self::ICONS[$logicalId] . '"></i>');
+    if (!in_array($logicalId, self::ICON_ONLY)) {
+      // Sinon Jeedom remplace le nom par le symbole
+      $_cmd->setDisplay('showIconAndNamedashboard', 1);
+      $_cmd->setDisplay('showIconAndNamemobile', 1);
+    }
+    return true;
+  }
+
+  /** Ajoute une seule fois les symboles aux commandes existantes, sans toucher à ceux déjà choisis */
+  private static function addMissingIcons() {
+    if (config::byKey('iconsAdded', __CLASS__, 0) == 1) {
+      return;
+    }
+    foreach (self::byType(__CLASS__) as $eqLogic) {
+      foreach ($eqLogic->getCmd() as $cmd) {
+        if (self::decorateCmd($cmd)) {
+          $cmd->save();
+        }
+      }
+    }
+    config::save('iconsAdded', 1, __CLASS__);
+  }
+
   private function ensureCmd($_logicalId, $_name, $_type, $_subType, $_order, array $_options) {
     if (is_object($this->getCmd($_type, $_logicalId))) {
       return;
@@ -747,9 +812,7 @@ class somfytahoma extends eqLogic {
       $cmd->setTemplate('dashboard', $_options['widget']);
       $cmd->setTemplate('mobile', $_options['widget']);
     }
-    if (!empty($_options['icon'])) {
-      $cmd->setDisplay('icon', '<i class="' . $_options['icon'] . '"></i>');
-    }
+    self::decorateCmd($cmd);
     if (!empty($_options['link'])) {
       $info = $this->getCmd('info', $_options['link']);
       if (is_object($info)) {
@@ -813,10 +876,12 @@ class somfytahoma extends eqLogic {
   /**
    * Couleurs CSS du volet : réglage de l'équipement, sinon celui du plugin.
    * Un store banne garde sa toile rayée tant qu'aucune couleur ne lui est donnée.
+   * @param somfytahoma|null $_group groupe qui affiche ce volet : sa couleur, si elle est choisie, prime
    */
-  public function getTileStyle() {
-    $color = $this->getConfiguration('flapColor');
-    $custom = $this->getConfiguration('flapCustom');
+  public function getTileStyle($_group = null) {
+    $source = (is_object($_group) && $_group->getConfiguration('flapColor') != '') ? $_group : $this;
+    $color = $source->getConfiguration('flapColor');
+    $custom = $source->getConfiguration('flapCustom');
     if ($color == '') {
       if ($this->getConfiguration('uiClass') == 'Awning') {
         return '';
@@ -846,7 +911,121 @@ class somfytahoma extends eqLogic {
     return $options . '<option value="custom">' . __('Couleur personnalisée', __FILE__) . '</option>';
   }
 
-  /** Tuile compacte. Pour l'affichage standard : Configuration avancée > Affichage > décocher le template de widget. */
+  /** Réglage de la tuile (onglet « Tuile »), ou '' */
+  private function tileOption($_key) {
+    $options = $this->getConfiguration('tile');
+    return (is_array($options) && isset($options[$_key])) ? $options[$_key] : '';
+  }
+
+  /** @return int|null null si le réglage est vide ou n'est pas un nombre */
+  private function tileNumber($_key, $_min, $_max) {
+    $value = $this->tileOption($_key);
+    return is_numeric($value) ? (int) round(max($_min, min($_max, $value))) : null;
+  }
+
+  private function tileColor($_key) {
+    $value = trim((string) $this->tileOption($_key));
+    return preg_match('/^#[0-9a-f]{6}$/i', $value) ? $value : '';
+  }
+
+  /** Style du cadre de la tuile : taille exacte, fond, texte, arrondi */
+  private function tileFrameStyle($_version) {
+    $style = '';
+    if ($_version == 'dashboard') {
+      // Un design et le dashboard imposent leur propre taille : min et max la verrouillent au pixel près
+      foreach (array('width', 'height') as $side) {
+        $pixels = $this->tileNumber($side, 40, 4000);
+        if ($pixels !== null) {
+          $style .= "min-$side:{$pixels}px !important;max-$side:{$pixels}px !important;";
+        }
+      }
+    }
+    $background = $this->tileColor('background');
+    if ($this->tileOption('transparent') == 1) {
+      $style .= 'background:transparent !important;box-shadow:none !important;border-color:transparent !important;';
+    } elseif ($background != '') {
+      $opacity = $this->tileNumber('opacity', 0, 100);
+      $channels = array_map('hexdec', str_split(substr($background, 1), 2));
+      $style .= 'background:rgba(' . implode(',', $channels) . ',' . ($opacity === null ? 1 : $opacity / 100) . ') !important;';
+    }
+    if ($this->tileColor('text') != '') {
+      $style .= 'color:' . $this->tileColor('text') . ' !important;';
+    }
+    $radius = $this->tileNumber('radius', 0, 200);
+    if ($radius !== null) {
+      $style .= "border-radius:{$radius}px !important;";
+    }
+    return $style;
+  }
+
+  /** Variables CSS du contenu : police, espacement, dessins, boutons */
+  private function tileContentStyle($_columns) {
+    $style = '--st-columns:' . $_columns . ';';
+    foreach (array('fontSize' => array('font-size', 6, 80), 'gap' => array('--st-gap', 0, 200), 'winWidth' => array('--st-win-width', 10, 2000), 'winHeight' => array('--st-win-height', 10, 2000)) as $key => $definition) {
+      $value = $this->tileNumber($key, $definition[1], $definition[2]);
+      if ($value !== null) {
+        $style .= $definition[0] . ':' . $value . 'px;';
+      }
+    }
+    foreach (array('button' => '--st-button', 'frame' => '--st-frame', 'sky' => '--st-sky') as $key => $variable) {
+      if ($this->tileColor($key) != '') {
+        $style .= $variable . ':' . $this->tileColor($key) . ';';
+      }
+    }
+    return $style;
+  }
+
+  /** Données d'un volet pour la tuile : valeurs des infos et identifiants des actions */
+  private function tileUnit() {
+    $unit = array('infos' => array(), 'actions' => array(), 'awning' => $this->getConfiguration('uiClass') == 'Awning');
+    foreach ($this->getCmd() as $cmd) {
+      $logicalId = $cmd->getLogicalId();
+      if ($cmd->getType() == 'info') {
+        if (in_array($logicalId, array('position', 'orientation', 'opened', 'open_count', 'moving', 'available', 'failed', 'execution'))) {
+          $unit['infos'][$logicalId] = array('id' => $cmd->getId(), 'value' => $cmd->execCmd());
+        }
+      } else {
+        $unit['actions'][$logicalId] = array('id' => $cmd->getId(), 'name' => $cmd->getName(), 'icon' => $cmd->getDisplay('icon'), 'visible' => $cmd->getIsVisible() == 1);
+      }
+    }
+    return $unit;
+  }
+
+  /** Symbole choisi sur la commande dans Jeedom, sinon celui du plugin */
+  private static function tileIcon($_logicalId, array $_action) {
+    return $_action['icon'] != '' ? $_action['icon'] : '<i class="fas ' . self::ICONS[$_logicalId] . '"></i>';
+  }
+
+  private static function tileButtons(array $_unit) {
+    $html = '';
+    foreach (self::ICON_ONLY as $logicalId) {
+      if (isset($_unit['actions'][$logicalId]) && $_unit['actions'][$logicalId]['visible']) {
+        $action = $_unit['actions'][$logicalId];
+        $html .= '<a class="stBtn cursor" data-stcmd="' . $action['id'] . '" title="' . htmlspecialchars($action['name'], ENT_QUOTES) . '">' . self::tileIcon($logicalId, $action) . '</a>';
+      }
+    }
+    return $html == '' ? '' : '<div class="stButtons">' . $html . '</div>';
+  }
+
+  private static function tileSliders(array $_unit) {
+    $html = '';
+    foreach (array('set_position' => 'position', 'set_orientation' => 'orientation') as $logicalId => $linked) {
+      if (isset($_unit['actions'][$logicalId]) && $_unit['actions'][$logicalId]['visible']) {
+        $action = $_unit['actions'][$logicalId];
+        $value = isset($_unit['infos'][$linked]) ? (int) $_unit['infos'][$linked]['value'] : 0;
+        $html .= '<div class="stRange">' . self::tileIcon($logicalId, $action) . '<input type="range" class="stSlider" min="0" max="100" step="5" value="' . $value . '" data-stcmd="' . $action['id'] . '" data-stinfo="' . $linked . '" title="' . htmlspecialchars($action['name'], ENT_QUOTES) . '"></div>';
+      }
+    }
+    return $html;
+  }
+
+  /**
+   * Tuile paramétrable, pour un volet ou un groupe. Trois dispositions :
+   *  - compact : un dessin et l'état à côté
+   *  - windows : un dessin par volet, côte à côte ou en grille
+   *  - list    : une ligne par volet
+   * Pour l'affichage standard de Jeedom : désactiver le template de widget dans la Configuration avancée.
+   */
   public function toHtml($_version = 'dashboard') {
     if ($this->getDisplay('widgetTmpl', 1) == 0) {
       return parent::toHtml($_version);
@@ -856,53 +1035,121 @@ class somfytahoma extends eqLogic {
       return $replace;
     }
     $version = jeedom::versionAlias($_version);
-    $isAwning = $this->getConfiguration('uiClass') == 'Awning';
-    $infos = array();
-    foreach (array('position', 'opened', 'open_count', 'moving', 'available', 'failed', 'execution') as $logicalId) {
-      $cmd = $this->getCmd('info', $logicalId);
-      if (is_object($cmd)) {
-        $infos[$logicalId] = array('id' => $cmd->getId(), 'value' => $cmd->execCmd());
+    $layout = $this->tileOption('layout');
+    if (!in_array($layout, array('windows', 'list'))) {
+      $layout = 'compact';
+    }
+    $isGroup = $this->isGroup();
+    $members = $isGroup ? $this->getMembers() : array($this);
+    $show = array();
+    foreach (array('Title', 'Names', 'Value', 'Status', 'Buttons', 'Slider', 'Refresh') as $element) {
+      $show[$element] = $this->tileOption('hide' . $element) != 1;
+    }
+
+    $main = $this->tileUnit();
+    $units = array();
+    $html = '';
+    $value = $show['Value'] ? '<div class="stValue"></div>' : '';
+    $status = $show['Status'] ? '<div class="stStatus"></div>' : '';
+    if ($layout == 'compact') {
+      $units['main'] = $main;
+      $info = ($value . $status == '') ? '' : '<div class="stInfo">' . $value . $status . '</div>';
+      $html = self::tileWindow('main', $main, $this->getTileStyle(), $info);
+      $status = '';
+    } else {
+      $names = $this->getConfiguration('memberName');
+      foreach ($members as $member) {
+        $id = $member->getId();
+        $units[$id] = $isGroup ? $member->tileUnit() : $main;
+        $name = (is_array($names) && isset($names[$id]) && trim($names[$id]) != '') ? trim($names[$id]) : $member->getName();
+        $units[$id]['name'] = $name;
+        // Un volet seul porte déjà son nom dans le titre de la tuile
+        $content = ($show['Names'] && $isGroup) ? '<div class="stName">' . htmlspecialchars($name, ENT_QUOTES) . '</div>' : '';
+        $content .= $value;
+        if ($isGroup && $this->tileOption('memberButtons') == 1) {
+          $content .= self::tileButtons($units[$id]);
+        }
+        $html .= self::tileWindow($id, $units[$id], $member->getTileStyle($this), $content);
       }
     }
-    $buttons = '';
-    foreach (array('open' => 'fa-arrow-up', 'stop' => 'fa-stop', 'close' => 'fa-arrow-down', 'my' => 'fa-star') as $logicalId => $icon) {
-      $cmd = $this->getCmd('action', $logicalId);
-      if (is_object($cmd) && $cmd->getIsVisible() == 1) {
-        $buttons .= '<a class="stBtn cursor" data-stcmd="' . $cmd->getId() . '" title="' . htmlspecialchars($cmd->getName(), ENT_QUOTES) . '"><i class="fas ' . $icon . '"></i></a>';
-      }
+
+    $columns = ($layout == 'windows') ? $this->tileNumber('columns', 1, 50) : 1;
+    if ($columns === null) {
+      $columns = max(1, count($units));
     }
-    $sliders = '';
-    foreach (array('set_position' => 'position', 'set_orientation' => 'orientation') as $logicalId => $linked) {
-      $cmd = $this->getCmd('action', $logicalId);
-      if (is_object($cmd) && $cmd->getIsVisible() == 1) {
-        $info = $this->getCmd('info', $linked);
-        $value = is_object($info) ? $info->execCmd() : '';
-        $sliders .= '<input type="range" class="stSlider" min="0" max="100" step="5" value="' . (int) $value . '" data-stcmd="' . $cmd->getId() . '" data-stinfo="' . (is_object($info) ? $info->getId() : '') . '" title="' . htmlspecialchars($cmd->getName(), ENT_QUOTES) . '">';
-      }
+    if ($layout == 'windows' && $this->getDisplay('width', 'auto') == 'auto') {
+      // Largeur de départ adaptée au nombre de volets, tant que rien n'a été choisi
+      $gap = $this->tileNumber('gap', 0, 200);
+      $window = $this->tileNumber('winWidth', 10, 2000);
+      $replace['#width#'] = max(120, $columns * (($window === null ? 70 : $window) + ($gap === null ? 10 : $gap)) + 20) . 'px';
     }
+
+    unset($main['actions']['refresh']);
+    $strip = function ($_unit) {
+      foreach ($_unit['actions'] as $logicalId => $action) {
+        $_unit['actions'][$logicalId] = array('id' => $action['id']);
+      }
+      return $_unit;
+    };
     $data = array(
-      'infos' => $infos,
-      'group' => $this->isGroup() ? count($this->getMembers()) : 0,
-      'isGroup' => $this->isGroup(),
+      'main' => $strip($main),
+      'units' => array_map($strip, $units),
+      'isGroup' => $isGroup,
+      'count' => $isGroup ? count($members) : 1,
+      'click' => $this->tileOption('click') == 'toggle',
       'text' => array(
-        'opened' => $isAwning ? __('Déployé', __FILE__) : __('Ouvert', __FILE__),
-        'closed' => $isAwning ? __('Rentré', __FILE__) : __('Fermé', __FILE__),
+        'opened' => __('Ouvert', __FILE__),
+        'closed' => __('Fermé', __FILE__),
+        'deployed' => __('Déployé', __FILE__),
+        'folded' => __('Rentré', __FILE__),
         'allClosed' => __('Tout est fermé', __FILE__),
         'openCount' => __('ouvert(s) sur', __FILE__),
         'empty' => __('Aucun volet dans ce groupe', __FILE__),
         'moving' => __('En mouvement', __FILE__),
         'running' => self::runningLabel(),
-        'failed' => $this->isGroup() ? __('Un volet en échec', __FILE__) : __('Échec', __FILE__),
-        'unavailable' => $this->isGroup() ? __('Un volet injoignable', __FILE__) : __('Injoignable', __FILE__),
+        'failed' => __('Échec', __FILE__),
+        'unavailable' => __('Injoignable', __FILE__),
+        'groupFailed' => __('Un volet en échec', __FILE__),
+        'groupUnavailable' => __('Un volet injoignable', __FILE__),
         'unknown' => __('Sans retour d\'état', __FILE__),
       ),
     );
-    $replace['#st_buttons#'] = $buttons;
-    $replace['#st_sliders#'] = $sliders;
-    $replace['#st_type#'] = $isAwning ? 'stAwning' : '';
-    $replace['#st_style#'] = $this->getTileStyle();
+    $title = trim((string) $this->tileOption('title'));
+    if ($title != '') {
+      $replace['#name_display#'] = htmlspecialchars($title, ENT_QUOTES);
+    }
+    if (!$show['Refresh']) {
+      $replace['#refresh_id#'] = '';
+    }
+    $frame = $this->tileFrameStyle($version);
+    $replace['#style#'] = trim($replace['#style#'], ';') . ';' . $frame;
+    // Taille verrouillée : la poignée de redimensionnement du dashboard n'aurait aucun effet
+    $replace['#st_class#'] = 'stWidget' . ($show['Title'] ? '' : ' stNoTitle') . (strpos($frame, 'max-width') === false && strpos($frame, 'max-height') === false ? ' allowResize' : '');
+    $replace['#st_layout#'] = 'stLayout-' . $layout . ($data['click'] ? ' stClickable' : '');
+    $replace['#st_style#'] = $this->tileContentStyle($columns);
+    $replace['#st_units#'] = $html;
+    $replace['#st_footer#'] = $status . ($show['Buttons'] ? self::tileButtons($main) : '') . ($show['Slider'] ? self::tileSliders($main) : '');
     $replace['#st_data#'] = json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     return $this->postToHtml($_version, template_replace($replace, getTemplate('core', $version, 'somfytahoma', __CLASS__)));
+  }
+
+  private static function tileWindow($_key, array $_unit, $_style, $_content) {
+    return '<div class="stUnit' . ($_unit['awning'] ? ' stAwning' : '') . '" data-stunit="' . $_key . '" style="' . $_style . '">'
+      . '<div class="stWindow"><div class="stFlap"></div></div>' . $_content . '</div>';
+  }
+
+  /**
+   * Tuile avec des réglages pas encore sauvegardés, pour l'aperçu de la page de configuration.
+   * Les classes « eqLogic » et « cmd » sont retirées : à la sauvegarde, Jeedom prendrait sinon
+   * l'aperçu pour un nouvel équipement et de nouvelles commandes.
+   */
+  public function previewHtml(array $_configuration) {
+    foreach (array('tile', 'flapColor', 'flapCustom', 'member', 'memberOrder', 'memberName') as $key) {
+      if (isset($_configuration[$key])) {
+        $this->setConfiguration($key, $_configuration[$key]);
+      }
+    }
+    return str_replace(array('class="eqLogic eqLogic-widget', 'class="cmd '), array('class="eqLogic-widget', 'class="'), $this->toHtml('dashboard'));
   }
 }
 
