@@ -85,6 +85,17 @@ Pour retirer un seul bouton, décochez **Afficher** sur la commande correspondan
 
 Remplissez **Largeur × hauteur**. La tuile garde alors exactement cette taille, et la redimensionner à la souris n'a plus d'effet. Laissez les champs vides pour garder la souris. Sur le dashboard, Jeedom place les tuiles sur une grille : une taille libre peut laisser un espace autour de la tuile. La version mobile ignore cette taille.
 
+### Réutiliser les réglages d'une tuile
+
+En bas à droite de l'onglet **Tuile** :
+
+- **Appliquer à** : cochez d'autres volets ou groupes, puis cliquez sur **Appliquer**. Ils reçoivent immédiatement les réglages affichés à l'écran. L'équipement ouvert, lui, reste à sauvegarder.
+- **Nouveau modèle** : donnez un nom aux réglages affichés et enregistrez-les. Pour s'en servir ailleurs, ouvrez un autre équipement, choisissez le modèle, cliquez sur **Utiliser**, contrôlez l'aperçu et sauvegardez.
+
+La présentation, la taille, le contenu masqué et les couleurs sont repris. Le titre, les volets d'un groupe, leur ordre et leurs noms courts ne le sont pas.
+
+Un modèle est une copie : le modifier ou le supprimer ne change pas les tuiles déjà réglées. Pour les mettre à jour, utilisez **Appliquer à**.
+
 ### Exemple : l'étage, côté ouest
 
 1. **Ajouter un groupe**, nommé « Étage ouest ».

@@ -84,7 +84,7 @@ function run($_url, $_logicalId, $_options = array()) {
   return array($last['actions'][0]['deviceURL'], $last['actions'][0]['commands'][0]['name'], $last['actions'][0]['commands'][0]['parameters']);
 }
 function daemon($_property = null, $_value = null) {
-  $reflection = new ReflectionProperty('somfytahoma', 'daemon');
+  $reflection = new ReflectionProperty('somfytahoma', '_daemon');
   $reflection->setAccessible(true);
   $daemon = $reflection->getValue();
   if ($_property !== null) {
@@ -99,7 +99,7 @@ function pull() {
 }
 
 require "$root/plugins/somfytahoma/core/class/somfytahoma.class.php";
-somfytahoma::$clientOptions = array('cloudUrl' => "http://127.0.0.1:$port/api", 'authUrl' => "http://127.0.0.1:$port/token");
+somfytahoma::$_clientOptions = array('cloudUrl' => "http://127.0.0.1:$port/api", 'authUrl' => "http://127.0.0.1:$port/token");
 const SALON = 'io://1234-5678-9012/11111111';
 const CUISINE = 'io://1234-5678-9012/22222222';
 const RTS = 'rts://1234-5678-9012/33333333';
@@ -395,6 +395,17 @@ $cuisine->setConfiguration('flapColor', 'wood_light');
 $cuisine->checkAndUpdateCmd('available', 0);
 check('santé : volets injoignables', array(1, 'Cuisine', false), array(somfytahoma::health()[1]['result'], somfytahoma::health()[1]['advice'], somfytahoma::health()[1]['state']));
 
+// DB::getFields de Jeedom prend pour une colonne toute propriété, même statique, sans « _ » au début
+$columns = array();
+foreach (array('somfytahoma', 'somfytahomaCmd') as $class) {
+  foreach ((new ReflectionClass($class))->getProperties() as $property) {
+    if ($property->getDeclaringClass()->getName() == $class && $property->getName()[0] != '_') {
+      $columns[] = $class . '::' . $property->getName();
+    }
+  }
+}
+check('aucune propriété prise pour une colonne de la base', array(), $columns);
+
 echo "Widgets de groupe\n";
 $last->setConfiguration('tile', array('layout' => 'windows', 'width' => '640', 'height' => '220', 'columns' => '2', 'title' => 'Étage <ouest>', 'background' => '#102030', 'opacity' => '50', 'text' => 'rouge;}', 'hideSlider' => '1', 'memberButtons' => '1', 'click' => 'toggle', 'winHeight' => 'abc'));
 $last->setConfiguration('memberOrder', array($salon->getId() => '1', $cuisine->getId() => '', somfytahoma::byLogicalId(RTS, 'somfytahoma')->getId() => '2'));
@@ -414,6 +425,28 @@ check('tous les repères remplacés', 0, preg_match_all('/#[a-z_]+#/i', $html));
 $preview = $last->previewHtml(array('tile' => array('layout' => 'list')));
 check('aperçu : réglages non sauvegardés appliqués', true, strpos($preview, 'stLayout-list') !== false);
 check('aperçu : invisible pour la sauvegarde Jeedom', 0, preg_match('/class="(eqLogic|cmd)[ "]/', $preview));
+$last->setConfiguration('tile', array('title' => 'Ouest'));
+$settings = array('tile' => array('layout' => 'list', 'title' => 'Autre', 'width' => '300', 'inconnu' => 'x', 'gap' => array('x')), 'flapColor' => 'white', 'member' => array('1' => '1'));
+check('réglages appliqués aux équipements choisis, sans les inconnus', 2, somfytahoma::applyTile(array($last->getId(), $cuisine->getId(), $cuisine->getId(), '99999'), $settings));
+$copied = $last->getConfiguration('tile');
+check('réglages copiés', array('list', '300', '', 'white'), array($copied['layout'], $copied['width'], $copied['gap'], $last->getConfiguration('flapColor')));
+check('titre de la destination conservé', array('Ouest', false), array($copied['title'], isset($copied['inconnu'])));
+check('volets du groupe conservés', array('Mon volet', 'Garage RTS', 'Cuisine'), names($last));
+somfytahoma::saveTileTemplate(' Façade ', $settings);
+somfytahoma::saveTileTemplate('1', array());
+somfytahoma::saveTileTemplate('Façade', array('tile' => array('layout' => 'windows', 'title' => 'x')));
+$templates = somfytahoma::getTileTemplates();
+check('modèles : même nom remplacé', array('1', 'Façade'), array_column($templates, 'name'));
+check('modèle : réglages gardés, sans le titre', array('windows', false), array($templates[1]['settings']['tile']['layout'], isset($templates[1]['settings']['tile']['title'])));
+check('modèle supprimé', array('Façade'), array_column(somfytahoma::removeTileTemplate('1'), 'name'));
+$refused = '';
+try {
+  somfytahoma::saveTileTemplate('  ', $settings);
+} catch (Exception $e) {
+  $refused = $e->getMessage();
+}
+check('modèle sans nom refusé', 'Donnez un nom au modèle', $refused);
+
 $empty = new somfytahoma();
 $empty->setEqType_name('somfytahoma');
 $empty->setName('Vide');

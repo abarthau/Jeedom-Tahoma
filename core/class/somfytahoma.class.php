@@ -61,15 +61,15 @@ class somfytahoma extends eqLogic {
   const FULL_REFRESH = 3600;
 
   /** Options de connexion supplémentaires, utilisées par les tests automatiques */
-  public static $clientOptions = array();
+  public static $_clientOptions = array();
 
   /** État du démon, conservé d'un cycle à l'autre dans le même processus */
-  private static $daemon = array('next' => 0, 'last' => 0, 'listener' => null, 'failures' => 0, 'lastFull' => 0, 'executions' => array());
+  private static $_daemon = array('next' => 0, 'last' => 0, 'listener' => null, 'failures' => 0, 'lastFull' => 0, 'executions' => array());
 
   /* ------------------------------ Connexion ------------------------------ */
 
   public static function getClient() {
-    return new somfytahomaClient(self::$clientOptions + array(
+    return new somfytahomaClient(self::$_clientOptions + array(
       'mode' => config::byKey('mode', __CLASS__, somfytahomaClient::MODE_CLOUD),
       'username' => trim(config::byKey('username', __CLASS__)),
       'password' => (string) config::byKey('password', __CLASS__),
@@ -179,30 +179,30 @@ class somfytahoma extends eqLogic {
   /** Cycle du démon, appelé chaque seconde par le moteur de tâches de Jeedom */
   public static function pull() {
     $now = time();
-    if ($now < self::$daemon['next']) {
-      $fast = self::$daemon['failures'] == 0 && cache::byKey('somfytahoma::fastUntil')->getValue(0) > $now;
-      if (!$fast || $now < self::$daemon['last'] + self::FAST_INTERVAL) {
+    if ($now < self::$_daemon['next']) {
+      $fast = self::$_daemon['failures'] == 0 && cache::byKey('somfytahoma::fastUntil')->getValue(0) > $now;
+      if (!$fast || $now < self::$_daemon['last'] + self::FAST_INTERVAL) {
         return;
       }
     }
-    self::$daemon['last'] = $now;
+    self::$_daemon['last'] = $now;
     try {
       $client = self::getClient();
-      if (self::$daemon['listener'] === null) {
+      if (self::$_daemon['listener'] === null) {
         // S'abonner avant de lire les états, pour ne manquer aucun changement
-        self::$daemon['listener'] = $client->registerListener();
-        self::$daemon['lastFull'] = 0;
+        self::$_daemon['listener'] = $client->registerListener();
+        self::$_daemon['lastFull'] = 0;
       }
-      if ($now - self::$daemon['lastFull'] >= self::FULL_REFRESH) {
+      if ($now - self::$_daemon['lastFull'] >= self::FULL_REFRESH) {
         self::updateAll($client->getDevices());
-        self::$daemon['lastFull'] = $now;
+        self::$_daemon['lastFull'] = $now;
       }
-      self::handleEvents($client->fetchEvents(self::$daemon['listener']));
-      if (self::$daemon['failures'] > 0) {
+      self::handleEvents($client->fetchEvents(self::$_daemon['listener']));
+      if (self::$_daemon['failures'] > 0) {
         log::add(__CLASS__, 'info', __('Connexion rétablie', __FILE__));
       }
-      self::$daemon['failures'] = 0;
-      self::$daemon['next'] = $now + self::idleInterval();
+      self::$_daemon['failures'] = 0;
+      self::$_daemon['next'] = $now + self::idleInterval();
       cache::set('somfytahoma::lastSuccess', $now);
       cache::set('somfytahoma::lastError', '');
     } catch (somfytahomaException $e) {
@@ -220,21 +220,21 @@ class somfytahoma extends eqLogic {
   private static function handleDaemonError(somfytahomaException $_e, $_now) {
     if ($_e->getKind() == somfytahomaException::LISTENER) {
       log::add(__CLASS__, 'debug', __('Abonnement aux événements expiré, renouvellement', __FILE__));
-      self::$daemon['listener'] = null;
-      self::$daemon['next'] = $_now + 5;
+      self::$_daemon['listener'] = null;
+      self::$_daemon['next'] = $_now + 5;
       return;
     }
-    self::$daemon['failures']++;
+    self::$_daemon['failures']++;
     if ($_e->getKind() == somfytahomaException::AUTH) {
       // Insister avec de mauvais identifiants ferait bloquer le compte
       $delay = 3600;
     } else {
-      $delay = min(900, 30 * pow(2, min(5, self::$daemon['failures'] - 1)));
+      $delay = min(900, 30 * pow(2, min(5, self::$_daemon['failures'] - 1)));
     }
-    self::$daemon['next'] = $_now + $delay;
+    self::$_daemon['next'] = $_now + $delay;
     cache::set('somfytahoma::lastError', $_e->getMessage());
     // Une coupure brève n'est pas une erreur : on ne notifie qu'à partir du troisième échec
-    $level = ($_e->getKind() == somfytahomaException::AUTH || self::$daemon['failures'] == 3) ? 'error' : 'warning';
+    $level = ($_e->getKind() == somfytahomaException::AUTH || self::$_daemon['failures'] == 3) ? 'error' : 'warning';
     log::add(__CLASS__, $level, $_e->getMessage() . ' - ' . __('nouvel essai dans', __FILE__) . ' ' . $delay . ' s');
   }
 
@@ -298,16 +298,16 @@ class somfytahoma extends eqLogic {
         $urls[] = $action['deviceURL'];
       }
     }
-    self::$daemon['executions'][$_event['execId']] = $urls;
+    self::$_daemon['executions'][$_event['execId']] = $urls;
     // Garde-fou : une exécution dont la fin n'arrive jamais ne doit pas s'accumuler
-    self::$daemon['executions'] = array_slice(self::$daemon['executions'], -50, null, true);
+    self::$_daemon['executions'] = array_slice(self::$_daemon['executions'], -50, null, true);
     self::startFastPolling();
   }
 
   private static function handleExecutionState(array $_event) {
     $execId = isset($_event['execId']) ? $_event['execId'] : '';
     $state = isset($_event['newState']) ? $_event['newState'] : '';
-    $urls = isset(self::$daemon['executions'][$execId]) ? self::$daemon['executions'][$execId] : array();
+    $urls = isset(self::$_daemon['executions'][$execId]) ? self::$_daemon['executions'][$execId] : array();
     $finished = ($state == 'COMPLETED' || $state == 'FAILED');
     foreach (somfytahomaMapper::executionResults($_event, $urls) as $url => $failure) {
       $eqLogic = self::byLogicalId($url, __CLASS__);
@@ -327,8 +327,8 @@ class somfytahoma extends eqLogic {
       }
     }
     if ($finished) {
-      unset(self::$daemon['executions'][$execId]);
-      if (!self::$daemon['executions']) {
+      unset(self::$_daemon['executions'][$execId]);
+      if (!self::$_daemon['executions']) {
         self::stopFastPolling();
       }
     }
@@ -1136,6 +1136,82 @@ class somfytahoma extends eqLogic {
   private static function tileWindow($_key, array $_unit, $_style, $_content) {
     return '<div class="stUnit' . ($_unit['awning'] ? ' stAwning' : '') . '" data-stunit="' . $_key . '" style="' . $_style . '">'
       . '<div class="stWindow"><div class="stFlap"></div></div>' . $_content . '</div>';
+  }
+
+  /** Réglages d'une tuile qu'un autre équipement peut reprendre */
+  const TILE_KEYS = array(
+    'layout', 'width', 'height', 'columns', 'winWidth', 'winHeight', 'gap', 'fontSize',
+    'hideTitle', 'hideNames', 'hideValue', 'hideStatus', 'hideButtons', 'hideSlider', 'hideRefresh',
+    'memberButtons', 'click', 'background', 'transparent', 'opacity', 'text', 'button', 'frame', 'sky', 'radius',
+  );
+
+  /** Garde les seuls réglages réutilisables : ni le titre, ni les volets d'un groupe */
+  private static function tileSettings(array $_configuration) {
+    $tile = (isset($_configuration['tile']) && is_array($_configuration['tile'])) ? $_configuration['tile'] : array();
+    $settings = array('tile' => array());
+    foreach (self::TILE_KEYS as $key) {
+      $settings['tile'][$key] = (isset($tile[$key]) && is_scalar($tile[$key])) ? (string) $tile[$key] : '';
+    }
+    foreach (array('flapColor', 'flapCustom') as $key) {
+      $settings[$key] = (isset($_configuration[$key]) && is_scalar($_configuration[$key])) ? (string) $_configuration[$key] : '';
+    }
+    return $settings;
+  }
+
+  /**
+   * Applique les réglages d'une tuile à d'autres équipements et les enregistre. Chacun garde son titre.
+   * @return int nombre d'équipements modifiés
+   */
+  public static function applyTile(array $_ids, array $_configuration) {
+    $settings = self::tileSettings($_configuration);
+    $count = 0;
+    foreach (array_unique($_ids) as $id) {
+      $eqLogic = self::byId($id);
+      if (!is_object($eqLogic) || $eqLogic->getEqType_name() != __CLASS__) {
+        continue;
+      }
+      $tile = $settings['tile'];
+      $tile['title'] = $eqLogic->tileOption('title');
+      $eqLogic->setConfiguration('tile', $tile);
+      $eqLogic->setConfiguration('flapColor', $settings['flapColor']);
+      $eqLogic->setConfiguration('flapCustom', $settings['flapCustom']);
+      $eqLogic->save();
+      $count++;
+    }
+    return $count;
+  }
+
+  /** @return array modèles de tuile, par ordre alphabétique : name, settings */
+  public static function getTileTemplates() {
+    $templates = config::byKey('tileTemplates', __CLASS__, array());
+    return is_array($templates) ? $templates : array();
+  }
+
+  /** Crée le modèle, ou remplace celui du même nom */
+  public static function saveTileTemplate($_name, array $_configuration) {
+    $name = trim((string) $_name);
+    if ($name == '') {
+      throw new Exception(__('Donnez un nom au modèle', __FILE__));
+    }
+    $templates = self::withoutTemplate($name);
+    $templates[] = array('name' => $name, 'settings' => self::tileSettings($_configuration));
+    usort($templates, function ($_a, $_b) {
+      return strnatcasecmp($_a['name'], $_b['name']);
+    });
+    config::save('tileTemplates', $templates, __CLASS__);
+    return $templates;
+  }
+
+  public static function removeTileTemplate($_name) {
+    $templates = self::withoutTemplate($_name);
+    config::save('tileTemplates', $templates, __CLASS__);
+    return $templates;
+  }
+
+  private static function withoutTemplate($_name) {
+    return array_values(array_filter(self::getTileTemplates(), function ($_template) use ($_name) {
+      return $_template['name'] !== (string) $_name;
+    }));
   }
 
   /**

@@ -45,6 +45,27 @@ try {
     ajax::success($eqLogic->previewHtml(is_array($configuration) ? $configuration : array()));
   }
 
+  if ($action == 'applyTile') {
+    $ids = json_decode(init('ids'), true);
+    $configuration = json_decode(init('configuration'), true);
+    if (!is_array($ids) || !is_array($configuration)) {
+      throw new Exception(__('Réglages illisibles', __FILE__));
+    }
+    ajax::success(somfytahoma::applyTile($ids, $configuration));
+  }
+
+  if ($action == 'saveTemplate') {
+    $configuration = json_decode(init('configuration'), true);
+    if (!is_array($configuration)) {
+      throw new Exception(__('Réglages illisibles', __FILE__));
+    }
+    ajax::success(somfytahoma::saveTileTemplate(init('name'), $configuration));
+  }
+
+  if ($action == 'removeTemplate') {
+    ajax::success(somfytahoma::removeTileTemplate(init('name')));
+  }
+
   throw new Exception(__('Aucune méthode correspondante à', __FILE__) . ' : ' . $action);
 } catch (Exception $e) {
   ajax::error(displayException($e), $e->getCode());

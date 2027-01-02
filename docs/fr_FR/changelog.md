@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- **Appliquer à** : copiez les réglages d'une tuile sur d'autres volets ou groupes, en une fois.
+- **Modèles de tuile** : enregistrez des réglages sous un nom et réutilisez-les sur n'importe quel équipement.
+- Correction : l'ajout d'un groupe échouait avec l'erreur MySQL « Unknown column 'clientOptions' ».
+
 ## 1.2.0
 
 - **Widgets paramétrables** : nouvel onglet **Tuile** sur chaque volet et chaque groupe. Trois présentations (compacte, façade, liste), taille au pixel près, éléments à masquer, couleurs, fond transparent.

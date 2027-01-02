@@ -110,6 +110,14 @@ class eqLogic {
   public static function all() {
     return self::$all;
   }
+  public static function byId($_id) {
+    foreach (self::$all as $eqLogic) {
+      if ($eqLogic->getId() == $_id) {
+        return $eqLogic;
+      }
+    }
+    return null;
+  }
   public static function byType($_type, $_onlyEnable = false) {
     return array_values(array_filter(self::$all, function ($_eqLogic) use ($_type, $_onlyEnable) {
       return $_eqLogic->getEqType_name() == $_type && (!$_onlyEnable || $_eqLogic->getIsEnable() == 1);

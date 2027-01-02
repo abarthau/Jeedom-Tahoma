@@ -122,6 +122,7 @@ function printEqLogic(_eqLogic) {
   $('#in_somfytahomaCustom').toggle(configuration.flapColor == 'custom')
   document.querySelectorAll('#tiletab .stColorText').forEach(syncColorPicker)
   document.getElementById('div_somfytahomaPreview').innerHTML = ''
+  resetTileTargets(_eqLogic.id)
   refreshTilePreview()
 }
 
@@ -206,3 +207,125 @@ document.querySelectorAll('.nav-tabs a[href="#eqlogictab"], .nav-tabs a[href="#t
   document.getElementById('tiletab').addEventListener(_type, refreshTilePreview)
   document.querySelector('div.somfytahomaGroup').addEventListener(_type, refreshTilePreview)
 })
+
+/* ---------- Réutilisation des réglages : modèles et copie ---------- */
+
+function tileRequest(_data, _success) {
+  $.ajax({
+    type: 'POST',
+    url: 'plugins/somfytahoma/core/ajax/somfytahoma.ajax.php',
+    data: _data,
+    dataType: 'json',
+    error: function (request, status, error) {
+      handleAjaxError(request, status, error)
+    },
+    success: function (data) {
+      if (data.state != 'ok') {
+        $.fn.showAlert({ message: data.result, level: 'danger' })
+        return
+      }
+      _success(data.result)
+    }
+  })
+}
+
+function showTileTemplates(_templates, _selected) {
+  somfytahomaTemplates = _templates
+  var select = document.getElementById('sel_somfytahomaTemplate')
+  select.innerHTML = ''
+  _templates.forEach(function (_template) {
+    select.add(new Option(_template.name, _template.name))
+  })
+  if (_templates.length == 0) {
+    select.add(new Option('{{Aucun modèle}}', ''))
+  }
+  if (_selected) {
+    select.value = _selected
+  }
+  select.disabled = _templates.length == 0
+}
+
+/* Remplit le formulaire sans sauvegarder : l'aperçu montre le résultat */
+function fillTileConfiguration(_settings) {
+  document.querySelectorAll('#tiletab .eqLogicAttr').forEach(function (_field) {
+    var group = _field.getAttribute('data-l2key')
+    var key = _field.getAttribute('data-l3key')
+    if (key == 'title') {
+      return
+    }
+    var value = key === null ? _settings[group] : _settings[group][key]
+    value = value === undefined ? '' : value
+    if (_field.type == 'checkbox') {
+      _field.checked = value == '1'
+    } else {
+      _field.value = value
+    }
+    _field.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  document.querySelectorAll('#tiletab .stColorText').forEach(syncColorPicker)
+}
+
+/* L'équipement ouvert n'est pas proposé comme destination */
+function resetTileTargets(_id) {
+  document.getElementById('cb_somfytahomaAllTargets').checked = false
+  document.querySelectorAll('#div_somfytahomaTargets .stTarget').forEach(function (_target) {
+    _target.querySelector('input').checked = false
+    _target.style.display = _target.getAttribute('data-id') == _id ? 'none' : ''
+  })
+}
+
+document.getElementById('cb_somfytahomaAllTargets').addEventListener('change', function () {
+  var checked = this.checked
+  document.querySelectorAll('#div_somfytahomaTargets .stTarget').forEach(function (_target) {
+    _target.querySelector('input').checked = checked && _target.style.display != 'none'
+  })
+})
+
+document.getElementById('bt_somfytahomaApplyTile').addEventListener('click', function () {
+  var ids = []
+  document.querySelectorAll('#div_somfytahomaTargets .stTarget').forEach(function (_target) {
+    if (_target.querySelector('input').checked) {
+      ids.push(_target.getAttribute('data-id'))
+    }
+  })
+  if (ids.length == 0) {
+    $.fn.showAlert({ message: '{{Cochez au moins un équipement.}}', level: 'warning' })
+    return
+  }
+  tileRequest({ action: 'applyTile', ids: JSON.stringify(ids), configuration: JSON.stringify(readTileConfiguration()) }, function (_count) {
+    resetTileTargets(document.querySelector('.eqLogicAttr[data-l1key="id"]').value)
+    $.fn.showAlert({ message: '{{Équipements mis à jour :}} ' + _count, level: 'success' })
+  })
+})
+
+document.getElementById('bt_somfytahomaSaveTemplate').addEventListener('click', function () {
+  var input = document.getElementById('in_somfytahomaTemplate')
+  var name = input.value.trim()
+  tileRequest({ action: 'saveTemplate', name: name, configuration: JSON.stringify(readTileConfiguration()) }, function (_templates) {
+    showTileTemplates(_templates, name)
+    input.value = ''
+    $.fn.showAlert({ message: '{{Modèle enregistré}}', level: 'success' })
+  })
+})
+
+document.getElementById('bt_somfytahomaLoadTemplate').addEventListener('click', function () {
+  var name = document.getElementById('sel_somfytahomaTemplate').value
+  somfytahomaTemplates.forEach(function (_template) {
+    if (_template.name === name) {
+      fillTileConfiguration(_template.settings)
+      $.fn.showAlert({ message: '{{Modèle chargé. Sauvegardez pour l\'appliquer.}}', level: 'info' })
+    }
+  })
+})
+
+document.getElementById('bt_somfytahomaRemoveTemplate').addEventListener('click', function () {
+  var name = document.getElementById('sel_somfytahomaTemplate').value
+  if (name == '' || !confirm('{{Supprimer le modèle}} « ' + name + ' » ?')) {
+    return
+  }
+  tileRequest({ action: 'removeTemplate', name: name }, function (_templates) {
+    showTileTemplates(_templates)
+  })
+})
+
+showTileTemplates(somfytahomaTemplates)

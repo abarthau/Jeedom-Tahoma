@@ -8,6 +8,7 @@ if (!isConnect('admin')) {
 // Déclaration des variables obligatoires
 $plugin = plugin::byId('somfytahoma');
 sendVarToJS('eqType', $plugin->getId());
+sendVarToJS('somfytahomaTemplates', somfytahoma::getTileTemplates());
 $eqLogics = eqLogic::byType($plugin->getId());
 ?>
 
@@ -309,6 +310,37 @@ $eqLogics = eqLogic::byType($plugin->getId());
 						</div>
 						<div class="col-lg-6">
 							<div class="somfytahomaPreviewSlot"></div>
+							<legend><i class="fas fa-clone"></i> {{Réutiliser ces réglages}}</legend>
+							<div class="form-group">
+								<label class="col-sm-3 control-label">{{Modèle}}</label>
+								<div class="col-sm-9">
+									<select class="form-control input-sm" id="sel_somfytahomaTemplate" style="display:inline-block;width:45%;"></select>
+									<a class="btn btn-default btn-sm" id="bt_somfytahomaLoadTemplate"><i class="fas fa-check"></i> {{Utiliser}}</a>
+									<a class="btn btn-danger btn-sm" id="bt_somfytahomaRemoveTemplate" title="{{Supprimer le modèle}}"><i class="fas fa-trash"></i></a>
+								</div>
+							</div>
+							<div class="form-group">
+								<label class="col-sm-3 control-label">{{Nouveau modèle}} <sup><i class="fas fa-question-circle tooltips" title="{{Un modèle du même nom est remplacé. Les tuiles qui l'ont déjà utilisé ne changent pas.}}"></i></sup></label>
+								<div class="col-sm-9">
+									<input type="text" class="form-control input-sm" id="in_somfytahomaTemplate" placeholder="{{Nom du modèle}}" maxlength="60" style="display:inline-block;width:45%;">
+									<a class="btn btn-default btn-sm" id="bt_somfytahomaSaveTemplate"><i class="fas fa-save"></i> {{Enregistrer}}</a>
+								</div>
+							</div>
+							<div class="form-group">
+								<label class="col-sm-3 control-label">{{Appliquer à}}</label>
+								<div class="col-sm-9">
+									<div id="div_somfytahomaTargets" style="max-height:220px;overflow:auto;">
+										<div class="checkbox" style="padding-top:0;"><label><input type="checkbox" id="cb_somfytahomaAllTargets"><em>{{Tout cocher}}</em></label></div>
+										<?php
+										foreach ($eqLogics as $eqLogic) {
+											echo '<div class="checkbox stTarget" style="padding-top:0;" data-id="' . $eqLogic->getId() . '"><label><input type="checkbox">' . $eqLogic->getHumanName() . ($eqLogic->isGroup() ? ' <small>({{groupe}})</small>' : '') . '</label></div>';
+										}
+										?>
+									</div>
+									<a class="btn btn-primary btn-sm" id="bt_somfytahomaApplyTile"><i class="fas fa-clone"></i> {{Appliquer}}</a>
+									<span class="help-block">{{Remplace immédiatement la présentation, la taille, le contenu et les couleurs des équipements cochés. Chacun garde son titre.}}</span>
+								</div>
+							</div>
 						</div>
 					</fieldset>
 				</form>
