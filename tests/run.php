@@ -490,6 +490,31 @@ eqLogic::$all = array_values(array_filter(eqLogic::$all, function ($_eqLogic) us
   return $_eqLogic !== $shutter;
 }));
 
+echo "Vitesse lente\n";
+$options = function ($_supported) {
+  $device = array('definition' => array('uiClass' => 'Shutter', 'commands' => array(array('commandName' => 'activateOption'), array('commandName' => 'deactivateOption'), array('commandName' => 'open'))));
+  if ($_supported !== null) {
+    $device['attributes'] = array(array('name' => 'core:SupportedOptions', 'type' => 10, 'value' => $_supported));
+  }
+  return $device;
+};
+$has = function ($_supported) use ($options) {
+  return isset(somfytahomaMapper::actions($options($_supported))['silent_on']);
+};
+check('acceptée si annoncée ou inconnue, pas si exclue', array(true, true, false), array($has(array('silence')), $has(null), $has(array('boost'))));
+$silentState = function ($_value) {
+  return somfytahomaMapper::infos('Shutter', array(array('name' => 'core:ActivatedOptionsState', 'type' => 10, 'value' => $_value)))['silent'];
+};
+check('état lu, tableau ou texte', array(1, 0, 1), array($silentState(array('silence')), $silentState(array()), $silentState('["silence"]')));
+check('volet sans cette option : pas de bouton', 0, substr_count($last->toHtml('dashboard'), 'stBtn stSilent'));
+$salon->createCommands($options(null));
+somfytahoma::refreshGroups();
+check('bouton sur le volet et sur le groupe', array(1, 1), array(substr_count($salon->toHtml('dashboard'), 'stBtn stSilent'), substr_count($last->toHtml('dashboard'), 'stBtn stSilent')));
+check('activer', array(SALON, 'activateOption', array('silence')), run(SALON, 'silent_on'));
+check('état suivi sur le volet et le groupe', array(1, 1), array((int) info(SALON, 'silent'), (int) $last->infoValue('silent')));
+check('groupe : seuls les volets concernés', array(1, array(SALON => array('deactivateOption', array('silence')))), runGroup($last, 'silent_off'));
+check('désactivée', array(0, 0), array((int) info(SALON, 'silent'), (int) $last->infoValue('silent')));
+
 echo "Widgets de groupe\n";
 $last->setConfiguration('tile', array('layout' => 'windows', 'width' => '640', 'height' => '220', 'columns' => '2', 'title' => 'Étage <ouest>', 'background' => '#102030', 'opacity' => '50', 'text' => 'rouge;}', 'hideSlider' => '1', 'memberButtons' => '1', 'click' => 'toggle', 'winHeight' => 'abc'));
 $last->setConfiguration('memberOrder', array($salon->getId() => '1', $cuisine->getId() => '', somfytahoma::byLogicalId(RTS, 'somfytahoma')->getId() => '2'));
@@ -503,7 +528,7 @@ check('taille ignorée sur mobile', false, strpos($last->toHtml('mobile'), '640p
 check('fond translucide', true, strpos($html, 'rgba(16,32,48,0.5)') !== false);
 check('valeurs invalides écartées', array(false, false), array(strpos($html, 'rouge'), strpos($html, '--st-win-height:abc')));
 check('titre et noms échappés', array(true, true, false), array(strpos($html, 'Étage &lt;ouest&gt;') !== false, strpos($html, 'Chambre &quot;A&quot;') !== false, strpos($html, '<ouest>')));
-check('boutons par volet et de groupe', 4 * 4, substr_count($html, 'class="stBtn'));
+check('boutons par volet et de groupe', 4 * 4, substr_count($html, 'class="stBtn cursor'));
 check('curseur masqué', 0, substr_count($html, 'class="stSlider"'));
 check('tous les repères remplacés', 0, preg_match_all('/#[a-z_]+#/i', $html));
 $preview = $last->previewHtml(array('tile' => array('layout' => 'list')));

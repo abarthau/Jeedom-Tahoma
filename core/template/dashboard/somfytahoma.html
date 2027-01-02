@@ -34,6 +34,10 @@
     .stStatus.stAlert { color: var(--al-danger-color, #c9302c); font-weight: bold; }
     .stButtons { flex: none; display: flex; justify-content: center; gap: 6px; }
     .stBtn { flex: 1; max-width: 52px; padding: .45em 0; border-radius: 6px; background: var(--st-button, rgba(128, 128, 128, .2)); color: inherit !important; text-align: center; }
+    .stBtn.stActive { background: #2f7fc1; color: #fff !important; }
+    .stSlash { position: relative; display: inline-block; }
+    .stSilent:not(.stActive) .stSlash > * { -webkit-mask-image: linear-gradient(45deg, #000 calc(50% - 2.5px), transparent calc(50% - 2.5px), transparent calc(50% + 2.5px), #000 calc(50% + 2.5px)); mask-image: linear-gradient(45deg, #000 calc(50% - 2.5px), transparent calc(50% - 2.5px), transparent calc(50% + 2.5px), #000 calc(50% + 2.5px)); }
+    .stSilent:not(.stActive) .stSlash::after { content: ''; position: absolute; left: 50%; top: 50%; width: 1.6em; height: 1.6px; margin: -.8px 0 0 -.8em; border-radius: 1px; background: currentColor; transform: rotate(45deg); }
     .stBtn:hover { filter: brightness(.85); }
     .stRange { flex: none; display: flex; align-items: center; gap: 8px; }
     .eqLogic-widget input[type=range].stInput { flex: 1; min-width: 0; width: auto; margin: 2px 0; }
@@ -134,6 +138,13 @@
           if (element) element.textContent = known(unit, 'position') ? current + ' %' : ''
           showStatus(_element.querySelector('.stStatus'), status)
         })
+        var silent = tile.querySelector('.stSilent')
+        if (silent) {
+          // Plume : vitesse lente. Plume barrée : vitesse normale.
+          var slow = value(data.main, 'silent') == 1
+          silent.classList.toggle('stActive', slow)
+          silent.title = slow ? text.slow : text.normal
+        }
         showStatus(tile.querySelector('.stMain > .stStatus'), describe(data.main, data.isGroup))
       }
 
@@ -170,7 +181,9 @@
 
       tile.querySelectorAll('.stBtn').forEach(function(_button) {
         _button.addEventListener('click', function() {
-          jeedom.cmd.execute({ id: _button.getAttribute('data-stcmd') })
+          // Vitesse lente : le même bouton active et désactive
+          var id = _button.classList.contains('stSilent') ? data.main.actions[value(data.main, 'silent') == 1 ? 'silent_off' : 'silent_on'].id : _button.getAttribute('data-stcmd')
+          jeedom.cmd.execute({ id: id })
         })
       })
       tile.querySelectorAll('.stInput').forEach(function(_slider) {

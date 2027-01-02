@@ -23,6 +23,9 @@ class somfytahoma extends eqLogic {
     'set_position' => 'fa-arrows-alt-v',
     'set_position_slow' => 'fa-volume-mute',
     'set_orientation' => 'fa-sliders-h',
+    'silent_on' => 'fa-feather',
+    'silent_off' => 'fa-tachometer-alt',
+    'silent' => 'fa-feather',
     'refresh' => 'fa-sync',
     'position' => 'fa-arrows-alt-v',
     'orientation' => 'fa-sliders-h',
@@ -514,7 +517,11 @@ class somfytahoma extends eqLogic {
     $states = array();
     $failed = 0;
     $available = 1;
+    $silent = array();
     foreach ($members as $member) {
+      if (is_object($member->getCmd('action', 'silent_on'))) {
+        $silent[] = $member->infoValue('silent') == 1 ? 1 : 0;
+      }
       $position = $member->infoValue('position');
       $opened = $member->infoValue('opened');
       if (is_numeric($position)) {
@@ -539,6 +546,10 @@ class somfytahoma extends eqLogic {
     if ($states) {
       $this->checkAndUpdateCmd('open_count', array_sum($states));
       $this->checkAndUpdateCmd('opened', array_sum($states) > 0 ? 1 : 0);
+    }
+    if ($silent) {
+      $this->createSilentCommands();
+      $this->checkAndUpdateCmd('silent', min($silent));
     }
     $this->checkAndUpdateCmd('failed', $failed);
     $this->checkAndUpdateCmd('available', $available);
@@ -1043,6 +1054,13 @@ class somfytahoma extends eqLogic {
     }
     if ($commands) {
       $this->sendSomfy($commands, $concerned);
+      if ($_logicalId == 'silent_on' || $_logicalId == 'silent_off') {
+        // Certains volets n'annoncent jamais cette option : l'ordre accepté fait foi, un état reçu le corrigera
+        foreach ($concerned as $target) {
+          $target->checkAndUpdateCmd('silent', $_logicalId == 'silent_on' ? 1 : 0);
+        }
+        self::refreshGroups();
+      }
     }
     if ($errors) {
       throw new Exception(implode(' ; ', $errors));
@@ -1101,6 +1119,15 @@ class somfytahoma extends eqLogic {
     }
   }
 
+  private function createSilentCommands() {
+    if (is_object($this->getCmd('action', 'silent_off'))) {
+      return;
+    }
+    $this->ensureCmd('silent', __('Vitesse lente active', __FILE__), 'info', 'binary', 40, array('visible' => false));
+    $this->ensureCmd('silent_on', __('Vitesse lente', __FILE__), 'action', 'other', 41, array('link' => 'silent'));
+    $this->ensureCmd('silent_off', __('Vitesse normale', __FILE__), 'action', 'other', 42, array('link' => 'silent'));
+  }
+
   /** Crée les commandes manquantes. Les commandes existantes gardent vos personnalisations. */
   public function createCommands(array $_device) {
     $uiClass = somfytahomaMapper::uiClass($_device);
@@ -1139,6 +1166,9 @@ class somfytahoma extends eqLogic {
     if (isset($actions['set_orientation'])) {
       $this->ensureCmd('orientation', __('Orientation des lames', __FILE__), 'info', 'numeric', $order++, array('unit' => '%', 'range' => true, 'visible' => false));
       $this->ensureCmd('set_orientation', __('Régler l\'orientation', __FILE__), 'action', 'slider', $order++, array('unit' => '%', 'range' => true, 'link' => 'orientation'));
+    }
+    if (isset($actions['silent_on'])) {
+      $this->createSilentCommands();
     }
     $optional = array(
       'moving' => array(__('En mouvement', __FILE__), 'binary', array()),
@@ -1398,7 +1428,7 @@ class somfytahoma extends eqLogic {
         continue;
       }
       if ($cmd->getType() == 'info') {
-        if (in_array($logicalId, array('position', 'orientation', 'opened', 'open_count', 'moving', 'available', 'failed', 'execution'))) {
+        if (in_array($logicalId, array('position', 'orientation', 'opened', 'open_count', 'moving', 'available', 'failed', 'execution', 'silent'))) {
           $unit['infos'][$logicalId] = array('id' => $cmd->getId(), 'value' => $cmd->execCmd());
         }
       } else {
@@ -1413,13 +1443,18 @@ class somfytahoma extends eqLogic {
     return $_action['icon'] != '' ? $_action['icon'] : '<i class="fas ' . self::ICONS[$_logicalId] . '"></i>';
   }
 
-  private static function tileButtons(array $_unit) {
+  /** @param bool $_silent ajoute le bouton de vitesse lente : trop étroit sous chaque volet d'une façade */
+  private static function tileButtons(array $_unit, $_silent = false) {
     $html = '';
     foreach (self::ICON_ONLY as $logicalId) {
       if (isset($_unit['actions'][$logicalId]) && $_unit['actions'][$logicalId]['visible']) {
         $action = $_unit['actions'][$logicalId];
         $html .= '<a class="stBtn cursor" data-stcmd="' . $action['id'] . '" title="' . htmlspecialchars($action['name'], ENT_QUOTES) . '">' . self::tileIcon($logicalId, $action) . '</a>';
       }
+    }
+    if ($_silent && isset($_unit['actions']['silent_on'], $_unit['actions']['silent_off']) && $_unit['actions']['silent_on']['visible']) {
+      $action = $_unit['actions']['silent_on'];
+      $html .= '<a class="stBtn stSilent cursor" title="' . htmlspecialchars($action['name'], ENT_QUOTES) . '"><span class="stSlash">' . self::tileIcon('silent_on', $action) . '</span></a>';
     }
     return $html == '' ? '' : '<div class="stButtons">' . $html . '</div>';
   }
@@ -1536,6 +1571,8 @@ class somfytahoma extends eqLogic {
         'openCount' => __('ouvert(s) sur', __FILE__),
         'empty' => __('Aucun volet dans ce groupe', __FILE__),
         'moving' => __('En mouvement', __FILE__),
+        'slow' => __('Vitesse lente active. Cliquez pour repasser en vitesse normale', __FILE__),
+        'normal' => __('Vitesse normale. Cliquez pour passer en vitesse lente', __FILE__),
         'running' => self::runningLabel(),
         'failed' => __('Échec', __FILE__),
         'unavailable' => __('Injoignable', __FILE__),
@@ -1559,7 +1596,7 @@ class somfytahoma extends eqLogic {
     $replace['#st_style#'] = $this->tileContentStyle($columns);
     $replace['#st_units#'] = $html;
     $replace['#st_slider#'] = $slider;
-    $replace['#st_footer#'] = $status . ($show['Buttons'] ? self::tileButtons($main) : '') . ($show['Slider'] ? self::tileOrientation($main) : '');
+    $replace['#st_footer#'] = $status . ($show['Buttons'] ? self::tileButtons($main, true) : '') . ($show['Slider'] ? self::tileOrientation($main) : '');
     $replace['#st_data#'] = json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     return $this->postToHtml($_version, template_replace($replace, getTemplate('core', $version, 'somfytahoma', __CLASS__)));
   }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0
+
+- **Vitesse lente** sur les volets récents (modèle `ogp:Shutter`) : un bouton dans la tuile l'active (plume sur fond bleu) ou la désactive (plume barrée), sur un volet ou sur un groupe entier. Trois commandes sont créées pour vos scénarios. Cliquez sur **Synchroniser** après la mise à jour.
+
 ## 1.5.1
 
 - **Bouton vent sur les volets récents** (modèle `ogp:Shutter`) : ils n'acceptent pas la commande « my », mais leur position favorite ou d'aération est maintenant utilisée. Cliquez sur **Synchroniser** après la mise à jour.

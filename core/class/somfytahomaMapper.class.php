@@ -159,6 +159,16 @@ class somfytahomaMapper {
     return '';
   }
 
+  /** Vitesse lente des volets ogp. Beaucoup n'annoncent pas leurs options : seule une liste sans « silence » l'exclut. */
+  private static function acceptsSilence(array $_device) {
+    foreach (isset($_device['attributes']) && is_array($_device['attributes']) ? $_device['attributes'] : array() as $attribute) {
+      if (isset($attribute['name'], $attribute['value']) && $attribute['name'] == 'core:SupportedOptions' && is_array($attribute['value'])) {
+        return in_array('silence', $attribute['value'], true);
+      }
+    }
+    return true;
+  }
+
   /**
    * Associe chaque action Jeedom à la commande Somfy à envoyer.
    * @return array logicalId => nom de la commande Somfy
@@ -196,6 +206,10 @@ class somfytahomaMapper {
     if (!isset($result['my']) && in_array('goToAlias', $available) && self::myAlias($_device) != '') {
       $result['my'] = 'goToAlias';
     }
+    if (in_array('activateOption', $available) && in_array('deactivateOption', $available) && self::acceptsSilence($_device)) {
+      $result['silent_on'] = 'activateOption';
+      $result['silent_off'] = 'deactivateOption';
+    }
     return $result;
   }
 
@@ -206,6 +220,9 @@ class somfytahomaMapper {
    * @param mixed $_slider valeur du curseur (0-100), pour les commandes de position
    */
   public static function buildCommand($_logicalId, $_somfyCommand, $_slider = null) {
+    if (strpos($_logicalId, 'silent_') === 0) {
+      return array('name' => $_somfyCommand, 'parameters' => array('silence'));
+    }
     if (strpos($_logicalId, 'set_') !== 0) {
       return array('name' => $_somfyCommand, 'parameters' => array());
     }
@@ -266,6 +283,9 @@ class somfytahomaMapper {
           break;
         case 'core:StatusState':
           $result['available'] = ($value === 'available') ? 1 : 0;
+          break;
+        case 'core:ActivatedOptionsState':
+          $result['silent'] = (is_array($value) ? in_array('silence', $value, true) : strpos((string) $value, 'silence') !== false) ? 1 : 0;
           break;
         case 'core:RSSILevelState':
           if (is_numeric($value)) {

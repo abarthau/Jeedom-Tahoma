@@ -110,6 +110,8 @@ Vous pouvez aussi :
 
 Selon le volet, le plugin utilise la commande « my », sinon la position nommée `favorite1`, sinon `ventilation`. Celles que la box annonce sont affichées dans la page du volet, ligne **Positions nommées**, après une synchronisation. S'il n'y en a aucune, remplissez **Position d'aération (%)** dans la même page et sauvegardez : le bouton apparaît et envoie le volet à cette position. Ce réglage passe avant la position du volet.
 
+**Bouton plume** : il montre la vitesse en cours, et un clic en change. Plume sur fond bleu : vitesse lente, plus silencieuse. Plume barrée : vitesse normale. Le réglage est gardé par le moteur : il vaut pour les ordres suivants, y compris ceux de l'interrupteur ou de l'application Somfy. Dans un groupe, il s'applique à tous les volets qui l'acceptent, et la plume n'est bleue que s'ils sont tous en vitesse lente. Certains volets n'annoncent pas ce réglage à la box : le bouton montre alors le dernier ordre envoyé par Jeedom.
+
 Pour retirer un seul bouton, décochez **Afficher** sur la commande correspondante. Un symbole changé sur la commande l'est aussi dans la tuile. Pour retrouver l'affichage standard de Jeedom, désactivez le template de widget dans la **Configuration avancée** de l'équipement.
 
 ### Taille en pixels
@@ -163,6 +165,8 @@ Seules les commandes acceptées par le moteur sont créées.
 | Position favorite (My) | action | Rejoint la position « My » |
 | Régler la position | action | 0 = fermé, 100 = ouvert |
 | Régler la position (silencieux) | action | Vitesse lente, moteurs compatibles |
+| Vitesse lente, Vitesse normale | action | Volets `ogp:Shutter`. Réglage gardé par le moteur |
+| Vitesse lente active | info | 1 = vitesse lente |
 | Orientation des lames, Régler l'orientation | info, action | Lames orientables |
 | En mouvement | info | |
 | Valeur de la position favorite | info | |
