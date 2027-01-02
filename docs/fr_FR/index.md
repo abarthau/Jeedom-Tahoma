@@ -42,6 +42,29 @@ Les portes de garage et les portails sont volontairement ignorés.
 
 Chaque type d'équipement a sa propre image dans la page du plugin : volet, groupe, store banne, pergola, etc. Une image que vous choisissez vous-même dans la **Configuration avancée** de l'équipement est conservée, si votre version de Jeedom le permet.
 
+## Volets externes
+
+Un volet externe donne à un volet d'un autre plugin le même widget qu'à vos Somfy. Il relaie les ordres et la position : le volet d'origine, ses réglages et ses scénarios ne changent pas. Il n'a pas besoin de la box Somfy.
+
+1. Dans la page du plugin, cliquez sur **Ajouter un volet externe**.
+2. Cochez les volets trouvés et cliquez sur **Ajouter les volets cochés**. Jeedom les reconnaît à leurs types génériques. Si un volet n'apparaît pas, créez un volet vide.
+3. Ouvrez le volet, contrôlez ou choisissez ses commandes, puis sauvegardez.
+
+| Réglage | Rôle |
+| --- | --- |
+| Ouvrir, Stop, Fermer, Position favorite | Commandes action à relayer |
+| Régler la position | Commande action de type curseur. Sans Ouvrir ni Fermer, elle sert aussi à ouvrir et fermer |
+| Position ou état | Commande info : position en %, ou état ouvert / fermé |
+| Position inversée | À cocher si l'autre plugin compte 100 pour un volet fermé |
+| Supposer la position | Sans commande de position, affiche celle du dernier ordre envoyé par Jeedom. Elle est fausse si le volet est actionné autrement |
+
+À savoir :
+
+- un module qui pilote plusieurs volets n'est trouvé qu'une fois : ajoutez les autres avec un volet vide ;
+- le plugin ne sait pas quand un volet externe est en mouvement : un clic sur son dessin ouvre ou ferme, mais ne l'arrête pas. Utilisez le bouton Stop ;
+- un volet externe actif de type volet fait partie du groupe **Tous les volets** ;
+- dans un groupe mixte, la box reçoit un seul ordre pour les Somfy, et chaque autre volet reçoit le sien.
+
 ## Groupes
 
 Le groupe **Tous les volets** est créé dès que vous avez au moins deux volets. Il comprend tous les volets actifs, y compris ceux ajoutés plus tard, mais ni les stores, ni les pergolas, ni les fenêtres. Si vous le supprimez, il n'est pas recréé.
@@ -80,6 +103,10 @@ Vous pouvez aussi :
 - ajouter des boutons à chaque volet d'un groupe ;
 - ouvrir ou fermer un volet en cliquant sur son dessin (un clic pendant le mouvement l'arrête). Sans effet sur un volet RTS, dont la position est inconnue ;
 - choisir les couleurs, l'opacité du fond, l'arrondi, l'espacement et la taille du texte.
+
+**Curseur** : en haut, le volet est ouvert ; en bas, il est fermé. Faites glisser la poignée ou touchez directement la hauteur voulue : l'ordre part quand vous relâchez. Pour un store banne, le haut correspond à la toile rentrée.
+
+**Bouton vent** (commande **Position favorite (My)**) : envoie le volet à la position enregistrée dans son moteur, par exemple l'aération. C'est la même que celle de la touche **my** de l'interrupteur ou de la télécommande. Dans un groupe, chaque volet rejoint la sienne.
 
 Pour retirer un seul bouton, décochez **Afficher** sur la commande correspondante. Un symbole changé sur la commande l'est aussi dans la tuile. Pour retrouver l'affichage standard de Jeedom, désactivez le template de widget dans la **Configuration avancée** de l'équipement.
 

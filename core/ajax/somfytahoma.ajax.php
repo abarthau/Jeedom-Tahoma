@@ -66,6 +66,25 @@ try {
     ajax::success(somfytahoma::removeTileTemplate(init('name')));
   }
 
+  if ($action == 'addExternal') {
+    $created = array();
+    if (init('name') != '') {
+      $created[] = somfytahoma::addExternal(init('name'))->getId();
+    } else {
+      $ids = json_decode(init('ids'), true);
+      $found = somfytahoma::findExternal();
+      foreach (is_array($ids) ? $ids : array() as $id) {
+        if (isset($found[$id])) {
+          $created[] = somfytahoma::addExternal($found[$id]['eqLogic']->getName(), $found[$id]['links'])->getId();
+        }
+      }
+    }
+    if (!$created) {
+      throw new Exception(__('Cochez au moins un volet, ou donnez un nom', __FILE__));
+    }
+    ajax::success($created);
+  }
+
   throw new Exception(__('Aucune méthode correspondante à', __FILE__) . ' : ' . $action);
 } catch (Exception $e) {
   ajax::error(displayException($e), $e->getCode());

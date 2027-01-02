@@ -24,6 +24,9 @@ function somfytahoma_remove() {
     $cron->halt();
     $cron->remove();
   }
+  foreach (listener::byClass('somfytahoma') as $listener) {
+    $listener->remove();
+  }
   foreach (array('session', 'fastUntil', 'lastSuccess', 'lastError') as $key) {
     cache::delete('somfytahoma::' . $key);
   }

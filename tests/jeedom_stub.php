@@ -136,6 +136,7 @@ class eqLogic {
     return $this;
   }
   public function save() {
+    $this->preSave();
     if ($this->getId() == '') {
       // Même ordre d'appel que DB::save dans Jeedom
       $this->preInsert();
@@ -146,6 +147,8 @@ class eqLogic {
     $this->postSave();
   }
   public function refreshWidget() {
+  }
+  public function preSave() {
   }
   public function preInsert() {
   }
@@ -201,7 +204,20 @@ class cmd {
   use stubObject;
   public static $all = array();
   public $value = '';
-  public function execCmd() {
+  public static function byId($_id) {
+    foreach (self::$all as $cmd) {
+      if ($cmd->getId() == $_id) {
+        return $cmd;
+      }
+    }
+    return null;
+  }
+  public static function byGenericType($_generic) {
+    return array_values(array_filter(self::$all, function ($_cmd) use ($_generic) {
+      return $_cmd->getGeneric_type() == $_generic && is_object($_cmd->getEqLogic());
+    }));
+  }
+  public function execCmd($_options = null) {
     return $this->value;
   }
   public function save() {
@@ -225,5 +241,66 @@ class cmd {
   }
   public function getHumanName() {
     return '[' . $this->getEqLogic()->getName() . '][' . $this->getName() . ']';
+  }
+}
+/* Commande d'un autre plugin : note les ordres reçus */
+class otherCmd extends cmd {
+  public static $sent = array();
+  public static $error = '';
+  public function execCmd($_options = null) {
+    if ($this->getType() == 'info') {
+      return $this->value;
+    }
+    if (self::$error != '') {
+      throw new Exception(self::$error);
+    }
+    self::$sent[] = array($this->getLogicalId(), isset($_options['slider']) ? $_options['slider'] : null);
+  }
+}
+class listener {
+  use stubObject {
+    __call as stubCall;
+  }
+  public static $all = array();
+  public $events = array();
+  public $option = array();
+  public function __call($_method, $_arguments) {
+    return $this->stubCall($_method, $_arguments);
+  }
+  public static function byClassAndFunction($_class, $_function, $_option = '') {
+    foreach (self::$all as $listener) {
+      if ($listener->getClass() == $_class && $listener->getFunction() == $_function && $listener->option === $_option) {
+        return $listener;
+      }
+    }
+    return false;
+  }
+  public function setOption($_option) {
+    $this->option = $_option;
+  }
+  public function emptyEvent() {
+    $this->events = array();
+  }
+  public function addEvent($_id) {
+    $this->events[] = $_id;
+  }
+  public function save() {
+    if (!in_array($this, self::$all, true)) {
+      self::$all[] = $this;
+    }
+  }
+  public function remove() {
+    self::$all = array_values(array_filter(self::$all, function ($_listener) {
+      return $_listener !== $this;
+    }));
+  }
+  /** Nouvelle valeur d'une commande info, comme cmd::event dans Jeedom */
+  public static function fire($_cmd, $_value) {
+    $_cmd->value = $_value;
+    foreach (self::$all as $listener) {
+      if (in_array($_cmd->getId(), $listener->events)) {
+        call_user_func(array($listener->getClass(), $listener->getFunction()), $listener->option + array('event_id' => $_cmd->getId(), 'value' => $_value));
+      }
+    }
   }
 }

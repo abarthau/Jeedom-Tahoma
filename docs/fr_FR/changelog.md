@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.0
+
+- **Volets externes** : ajoutez les volets de vos autres plugins Jeedom, quelle que soit leur marque. Ils ont le même widget que vos Somfy.
+- **Groupes mixtes** : Somfy et autres marques dans un même groupe, avec des boutons communs.
+- **Curseur vertical** dans les tuiles : volet ouvert en haut, fermé en bas. Le pourcentage s'affiche pendant le réglage et l'ordre part au relâchement.
+- **Position favorite (My)**, souvent réglée pour l'aération : symbole vent au lieu de l'étoile, et bouton affiché sur tous les volets et groupes qui l'acceptent. Un symbole que vous avez choisi est conservé.
+- Correction : dans une façade peu haute, les noms des volets ne sont plus rognés.
+
+À savoir : un volet externe de type volet rejoint aussi le groupe **Tous les volets**, donc les scénarios qui l'utilisent.
+
 ## 1.4.0
 
 - **Images par type d'équipement** : volet roulant, volet à lames, volet battant, store, brise-soleil, store banne, rideau, pergola, fenêtre et groupe se distinguent dans la page du plugin.

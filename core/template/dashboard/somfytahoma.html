@@ -6,8 +6,11 @@
     <a href="#eqLink#" class="reportModeHidden">#name_display# <span class="object_name">#object_name#</span></a>
   </div>
   <div class="stTile #st_layout#" style="#st_style#">
-    <div class="stUnits">#st_units#</div>
-    #st_footer#
+    <div class="stMain">
+      <div class="stUnits">#st_units#</div>
+      #st_footer#
+    </div>
+    #st_slider#
   </div>
   #divGraphInfo#
   <style>
@@ -15,7 +18,8 @@
     .stWidget.stNoTitle .widget-name, .stWidget.stNoTitle > .refresh { display: none !important; }
     .stWidget .widget-name { flex: none; }
     .stWidget .widget-name a { color: inherit; }
-    .stTile { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 6px 10px; box-sizing: border-box; font-size: 13px; }
+    .stTile { flex: 1; min-height: 0; display: flex; gap: 10px; padding: 6px 10px; box-sizing: border-box; font-size: 13px; }
+    .stMain { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
     .stUnits { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--st-columns), minmax(0, 1fr)); gap: var(--st-gap, 10px); }
     .stUnit { min-width: 0; min-height: 0; display: flex; align-items: center; }
     .stWindow { position: relative; flex: none; box-sizing: border-box; overflow: hidden; border: 3px solid var(--st-frame, currentColor); border-radius: 4px; background: var(--st-sky, #8cc9ee); }
@@ -32,7 +36,17 @@
     .stBtn { flex: 1; max-width: 52px; padding: .45em 0; border-radius: 6px; background: var(--st-button, rgba(128, 128, 128, .2)); color: inherit !important; text-align: center; }
     .stBtn:hover { filter: brightness(.85); }
     .stRange { flex: none; display: flex; align-items: center; gap: 8px; }
-    .eqLogic-widget input[type=range].stSlider { flex: 1; min-width: 0; width: auto; margin: 2px 0; }
+    .eqLogic-widget input[type=range].stInput { flex: 1; min-width: 0; width: auto; margin: 2px 0; }
+    .stSide { flex: none; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .8em; line-height: 1.2; }
+    .stSide > span { flex: none; }
+    .stSlider { flex: 1 1 84px; min-height: 0; width: 44px; padding: 7px 0; box-sizing: border-box; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .stRail { position: relative; width: 12px; height: 100%; margin: 0 auto; border-radius: 3px; background: var(--st-sky, #8cc9ee); box-shadow: 0 0 0 1px rgba(128, 128, 128, .6); }
+    .stFill { position: absolute; top: 0; left: 0; right: 0; border-radius: 3px 3px 0 0; background: var(--st-slat, #f4b52e); }
+    .stThumb { position: absolute; left: 50%; width: 32px; height: 14px; margin: -7px 0 0 -16px; box-sizing: border-box; border: 1px solid rgba(0, 0, 0, .35); border-radius: 7px; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .4); }
+    .stThumb::after { content: ''; position: absolute; top: 5px; left: 8px; right: 8px; height: 2px; background: rgba(0, 0, 0, .35); }
+    .stBubble { display: none; position: absolute; right: 100%; top: 50%; z-index: 2; margin-right: 6px; padding: 3px 7px; border-radius: 5px; background: #222; color: #fff; font-size: 14px; font-weight: bold; line-height: 1.2; white-space: nowrap; transform: translateY(-50%); }
+    .stSlider.stDragging .stBubble { display: block; }
+    .stSlider.stNoValue .stThumb, .stSlider.stNoValue .stFill { opacity: .4; }
 
     .stLayout-compact .stUnit { justify-content: center; gap: min(14px, 5%); }
     .stLayout-compact .stWindow { width: var(--st-win-width, 58px); height: var(--st-win-height, 58px); }
@@ -42,7 +56,8 @@
 
     .stLayout-windows .stUnit { flex-direction: column; gap: 3px; }
     .stLayout-windows .stWindow { flex: 1 1 var(--st-win-height, 70px); width: var(--st-win-width, 100%); max-width: 100%; min-height: 20px; max-height: var(--st-win-height, none); }
-    .stLayout-windows .stValue { min-height: 1.2em; }
+    .stLayout-windows .stValue { flex: none; min-height: 1.2em; }
+    .stLayout-windows .stName { flex: none; }
     .stLayout-windows .stUnit .stButtons { width: 100%; gap: 3px; }
 
     .stLayout-list .stUnits { gap: var(--st-gap, 6px); }
@@ -119,7 +134,7 @@
           if (element) element.textContent = known(unit, 'position') ? current + ' %' : ''
           showStatus(_element.querySelector('.stStatus'), status)
         })
-        showStatus(tile.querySelector('.stTile > .stStatus'), describe(data.main, data.isGroup))
+        showStatus(tile.querySelector('.stMain > .stStatus'), describe(data.main, data.isGroup))
       }
 
       function listen(_group, _key, _name) {
@@ -146,8 +161,9 @@
         var unit = detail.group == 'main' ? data.main : data.units[detail.key]
         unit.infos[detail.name].value = detail.value
         if (detail.group == 'main') {
-          var slider = tile.querySelector('.stSlider[data-stinfo="' + detail.name + '"]')
-          if (slider && !slider.matches(':active')) slider.value = detail.value
+          var input = tile.querySelector('.stInput[data-stinfo="' + detail.name + '"]')
+          if (input && !input.matches(':active')) input.value = detail.value
+          if (detail.name == 'position' || detail.name == 'opened') resetSlider()
         }
         display()
       })
@@ -157,7 +173,7 @@
           jeedom.cmd.execute({ id: _button.getAttribute('data-stcmd') })
         })
       })
-      tile.querySelectorAll('.stSlider').forEach(function(_slider) {
+      tile.querySelectorAll('.stInput').forEach(function(_slider) {
         _slider.addEventListener('input', function() {
           _slider.title = _slider.value + ' %'
         })
@@ -165,6 +181,83 @@
           jeedom.cmd.execute({ id: _slider.getAttribute('data-stcmd'), value: { slider: _slider.value } })
         })
       })
+
+      // Curseur vertical : la poignée suit le bas du volet dessiné, ouvert en haut et fermé en bas.
+      // Un input vertical n'est pas affiché pareil par tous les navigateurs, d'où ce curseur maison.
+      var slider = tile.querySelector('.stSlider')
+      var target = null
+      var keyTimer = null
+
+      function showSlider(_value) {
+        var current = _value === null ? 50 : Math.max(0, Math.min(100, _value))
+        var top = (data.main.awning ? current : 100 - current) + '%'
+        slider.querySelector('.stThumb').style.top = top
+        slider.querySelector('.stFill').style.height = top
+        slider.querySelector('.stBubble').textContent = Math.round(current) + ' %'
+        slider.classList.toggle('stNoValue', _value === null)
+        slider.setAttribute('aria-valuenow', Math.round(current))
+      }
+
+      // Revient à la position connue, sauf pendant un réglage
+      function resetSlider() {
+        if (slider && target === null) showSlider(position(data.main))
+      }
+
+      function aim(_value) {
+        target = Math.max(0, Math.min(100, Math.round(_value / 5) * 5))
+        slider.classList.add('stDragging')
+        showSlider(target)
+      }
+
+      function release(_send) {
+        if (target === null) return
+        clearTimeout(keyTimer)
+        slider.classList.remove('stDragging')
+        if (_send) {
+          jeedom.cmd.execute({ id: slider.getAttribute('data-stcmd'), value: { slider: target } })
+        }
+        target = null
+        if (!_send) resetSlider()
+      }
+
+      if (slider) {
+        var follow = function(_event) {
+          var rail = slider.querySelector('.stRail').getBoundingClientRect()
+          var down = (_event.clientY - rail.top) / rail.height * 100
+          aim(data.main.awning ? down : 100 - down)
+        }
+        var dragging = false
+        slider.addEventListener('pointerdown', function(_event) {
+          if (_event.button > 0) return
+          clearTimeout(keyTimer)
+          dragging = true
+          slider.setPointerCapture(_event.pointerId)
+          follow(_event)
+        })
+        slider.addEventListener('pointermove', function(_event) {
+          if (dragging) follow(_event)
+        })
+        slider.addEventListener('pointerup', function() {
+          if (dragging) release(true)
+          dragging = false
+        })
+        slider.addEventListener('pointercancel', function() {
+          if (dragging) release(false)
+          dragging = false
+        })
+        slider.addEventListener('keydown', function(_event) {
+          var up = { ArrowUp: 5, ArrowDown: -5 }[_event.key]
+          if (!up || dragging) return
+          _event.preventDefault()
+          var from = target === null ? position(data.main) : target
+          aim((from === null ? 50 : from) + (data.main.awning ? -up : up))
+          // Un seul ordre, une fois les touches relâchées
+          clearTimeout(keyTimer)
+          keyTimer = setTimeout(function() { release(true) }, 700)
+        })
+        resetSlider()
+      }
+
       if (data.click) {
         tile.querySelectorAll('.stUnit').forEach(function(_element) {
           _element.querySelector('.stWindow').addEventListener('click', function() {

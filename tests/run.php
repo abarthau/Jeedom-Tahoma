@@ -237,9 +237,9 @@ function names($_group) {
   }, $_group->getMembers());
 }
 /** Nombre d'ordres envoyés, puis commandes du dernier ordre par équipement */
-function runGroup($_group, $_logicalId, $_options = array()) {
+function executions($_action) {
   $before = count(server()['exec']);
-  $_group->getCmd('action', $_logicalId)->execute($_options);
+  $_action();
   $exec = server()['exec'];
   $commands = array();
   foreach (end($exec)['actions'] as $action) {
@@ -247,6 +247,11 @@ function runGroup($_group, $_logicalId, $_options = array()) {
   }
   ksort($commands);
   return array(count($exec) - $before, $commands);
+}
+function runGroup($_group, $_logicalId, $_options = array()) {
+  return executions(function () use ($_group, $_logicalId, $_options) {
+    $_group->getCmd('action', $_logicalId)->execute($_options);
+  });
 }
 $cuisine = somfytahoma::byLogicalId(CUISINE, 'somfytahoma');
 check('« Tous les volets » créé, sans le store', array('Tous les volets', array('Cuisine', 'Garage RTS', 'Mon volet')), array($group->getName(), names($group)));
@@ -370,6 +375,32 @@ echo "Tuile et Santé\n";
 $html = $salon->toHtml('dashboard');
 check('tous les repères remplacés', 0, preg_match_all('/#[a-z_]+#/i', $html . $last->toHtml('mobile')));
 check('boutons et curseur', array(4, 1), array(substr_count($html, 'class="stBtn'), substr_count($html, 'class="stSlider"')));
+$ends = function ($_eqLogic) {
+  return preg_match('/<div class="stSide"[^>]*><span>(.*?)<\/span>.*<span>(.*?)<\/span>/', $_eqLogic->toHtml('mobile'), $match) ? array_slice($match, 1) : null;
+};
+check('curseur vertical : ouvert en haut, fermé en bas', array('Ouvert', 'Fermé'), $ends($salon));
+check('store banne : rentré en haut, déployé en bas', array('Rentré', 'Déployé'), $ends(somfytahoma::byLogicalId(TERRASSE, 'somfytahoma')));
+check('volet RTS : pas de curseur', null, $ends(somfytahoma::byLogicalId(RTS, 'somfytahoma')));
+$my = $salon->getCmd('action', 'my');
+check('symbole vent sur la position favorite', 1, substr_count($html, 'fa-wind'));
+$my->setDisplay('icon', '<i class="fas fa-star"></i>');
+$my->setIsVisible(0);
+somfytahoma::upgrade();
+check('mise à niveau : étoile remplacée et bouton affiché', array('<i class="fas fa-wind"></i>', 1), array($my->getDisplay('icon'), (int) $my->getIsVisible()));
+$my->setIsVisible(0);
+somfytahoma::upgrade();
+check('masqué ensuite : reste masqué', 0, (int) $my->getIsVisible());
+$my->setDisplay('icon', '<i class="mon-icone"></i>');
+somfytahoma::upgrade();
+check('symbole personnel conservé', array('<i class="mon-icone"></i>', 0), array($my->getDisplay('icon'), (int) $my->getIsVisible()));
+$my->setDisplay('icon', '<i class="fas fa-wind"></i>');
+$my->setIsVisible(1);
+$styles = array();
+foreach (array('dashboard', 'mobile') as $version) {
+  preg_match('/<style>.*<\/script>/s', file_get_contents(dirname(__DIR__) . "/core/template/$version/somfytahoma.html"), $match);
+  $styles[] = $match[0];
+}
+check('même style et même script sur mobile', true, $styles[0] === $styles[1]);
 $salon->getCmd('action', 'my')->setIsVisible(0);
 check('commande masquée absente de la tuile', 3, substr_count($salon->toHtml('dashboard'), 'class="stBtn'));
 $salon->getCmd('action', 'my')->setIsVisible(1);
@@ -466,7 +497,131 @@ $empty->save();
 $empty->setConfiguration('tile', array('layout' => 'windows'));
 check('groupe vide affichable', true, strpos($empty->toHtml('dashboard'), '--st-columns:1;') !== false);
 
+echo "Volets externes\n";
+$other = function ($_name, array $_cmds) {
+  $eqLogic = new eqLogic();
+  $eqLogic->setEqType_name('zwavejs');
+  $eqLogic->setName($_name);
+  $eqLogic->setIsEnable(1);
+  $eqLogic->save();
+  $cmds = array();
+  foreach ($_cmds as $logicalId => $definition) {
+    $cmd = new otherCmd();
+    $cmd->setEqLogic_id($eqLogic->getId());
+    $cmd->setLogicalId($logicalId);
+    $cmd->setName($logicalId);
+    $cmd->setType($definition[0]);
+    $cmd->setSubType($definition[1]);
+    $cmd->setGeneric_type($definition[2]);
+    if (isset($definition[3])) {
+      $cmd->setConfiguration('maxValue', $definition[3]);
+    }
+    $cmd->save();
+    $cmds[$logicalId] = $cmd;
+  }
+  return array($eqLogic, $cmds);
+};
+$sent = function ($_cmd, $_options = array()) {
+  otherCmd::$sent = array();
+  $_cmd->execute($_options);
+  return otherCmd::$sent;
+};
+list($zwave, $z) = $other('Chambre', array('up' => array('action', 'other', 'FLAP_UP'), 'halt' => array('action', 'other', 'FLAP_STOP'), 'down' => array('action', 'other', 'FLAP_DOWN'), 'level' => array('action', 'slider', 'FLAP_SLIDER', 99), 'state' => array('info', 'numeric', 'FLAP_STATE', 99)));
+list($radio, $r) = $other('Bureau', array('up' => array('action', 'other', 'FLAP_UP'), 'down' => array('action', 'other', 'FLAP_DOWN')));
+$other('Porte', array('state' => array('info', 'binary', 'FLAP_STATE')));
+$z['state']->value = 50;
+$found = somfytahoma::findExternal();
+check('volets des autres plugins trouvés, sans les Somfy ni un état seul', array('Chambre', 'Bureau'), array_values(array_map(function ($_shutter) {
+  return $_shutter['eqLogic']->getName();
+}, $found)));
+$chambre = somfytahoma::addExternal('Chambre', $found[$zwave->getId()]['links']);
+check('nom déjà pris : numéroté', 'Chambre 2', $chambre->getName());
+check('déjà ajouté : signalé', array(true, false), array_column(somfytahoma::findExternal(), 'used'));
+check('position reprise dès l\'ajout (50 sur 99)', array(51, 1), array($chambre->infoValue('position'), $chambre->infoValue('opened')));
+listener::fire($z['state'], 99);
+check('position suivie, 99 = ouvert', 100, $chambre->infoValue('position'));
+listener::fire($z['state'], 0);
+check('fermé', array(0, 0), array($chambre->infoValue('position'), $chambre->infoValue('opened')));
+check('ordres relayés', array(array('up', null)), $sent($chambre->getCmd('action', 'open')));
+check('position convertie à l\'échelle d\'origine', array(array('level', 50)), $sent($chambre->getCmd('action', 'set_position'), array('slider' => 50)));
+$chambre->setConfiguration('invert', 1);
+$chambre->save();
+check('position inversée, lecture et ordre', array(100, array(array('level', 99))), array($chambre->infoValue('position'), $sent($chambre->getCmd('action', 'set_position'), array('slider' => 0))));
+$chambre->setConfiguration('invert', 0);
+$chambre->save();
+check('une seule écoute par volet', 1, count(listener::$all));
+
+$bureau = somfytahoma::addExternal('Bureau', $found[$radio->getId()]['links']);
+check('sans position ni stop : commandes absentes', array(false, false, false), array($bureau->getCmd('info', 'position'), $bureau->getCmd('action', 'stop'), $bureau->getCmd('action', 'set_position')));
+$html = $bureau->toHtml('dashboard');
+check('même tuile que les Somfy', array(1, 2), array(substr_count($html, 'class="stWindow"'), substr_count($html, 'class="stBtn')));
+$bureau->setConfiguration('estimate', 1);
+$bureau->save();
+$sent($bureau->getCmd('action', 'open'));
+check('position supposée après un ordre', array(100, 1), array($bureau->infoValue('position'), $bureau->infoValue('opened')));
+$bureau->setConfiguration('estimate', 0);
+check('position supposée oubliée sans l\'option', null, $bureau->infoValue('position'));
+
+$mixed = new somfytahoma();
+$mixed->setEqType_name('somfytahoma');
+$mixed->setName('Étage ouest');
+$mixed->save();
+$mixed->setConfiguration('member', array($salon->getId() => '1', $chambre->getId() => '1', $bureau->getId() => '1'));
+$mixed->save();
+otherCmd::$sent = array();
+$order = executions(function () use ($mixed) {
+  $mixed->getCmd('action', 'close')->execute();
+});
+check('groupe mixte : un ordre Somfy et les autres relayés', array(1, array(SALON), array(array('down', null), array('down', null))), array($order[0], array_keys($order[1]), otherCmd::$sent));
+otherCmd::$sent = array();
+$order = executions(function () use ($mixed) {
+  $mixed->getCmd('action', 'set_position')->execute(array('slider' => 40));
+});
+check('position 40 : volet sans réglage ignoré', array(1, array(array('level', 40))), array($order[0], otherCmd::$sent));
+otherCmd::$error = 'module absent';
+$thrown = '';
+$order = executions(function () use ($mixed, &$thrown) {
+  try {
+    $mixed->getCmd('action', 'open')->execute();
+  } catch (Exception $e) {
+    $thrown = $e->getMessage();
+  }
+});
+check('un volet externe en panne ne retient pas les Somfy', array(1, true, 1, 1), array($order[0], strpos($thrown, 'module absent') !== false, $chambre->infoValue('failed'), $mixed->infoValue('failed')));
+otherCmd::$error = '';
+$sent($chambre->getCmd('action', 'open'));
+$sent($bureau->getCmd('action', 'open'));
+check('échec effacé après un ordre réussi', 0, $chambre->infoValue('failed'));
+check('synchronisation : volets externes non signalés absents', array(), array_intersect(somfytahoma::sync()['missing'], array('Chambre 2', 'Bureau 2')));
+check('inclus dans « Tous les volets »', true, in_array('Chambre 2', names($last)));
+
+$refusal = function (array $_links) use ($chambre) {
+  $before = $chambre->getConfiguration('link');
+  $chambre->setConfiguration('link', $_links);
+  try {
+    $chambre->save();
+    $message = '';
+  } catch (Exception $e) {
+    $message = $e->getMessage();
+  }
+  $chambre->setConfiguration('link', $before);
+  return $message;
+};
+check('liaisons invalides refusées', array('Ouvrir : commande introuvable #[a][b][c]#', 'Ouvrir : choisissez une commande action', 'Régler la position : choisissez une commande action de type curseur', 'Ouvrir : choisissez une commande d\'un autre plugin'), array(
+  $refusal(array('open' => '#[a][b][c]#')),
+  $refusal(array('open' => '#' . $z['state']->getId() . '#')),
+  $refusal(array('set_position' => '#' . $z['up']->getId() . '#')),
+  $refusal(array('open' => '#' . $salon->getCmd('action', 'open')->getId() . '#')),
+));
+check('commande d\'origine supprimée : sauvegarde possible', '', $refusal(array('open' => '#99999#')));
+$chambre->save();
+$only = somfytahoma::addExternal('Curseur', array('set_position' => '#' . $z['level']->getId() . '#'));
+check('ouvrir et fermer par le curseur', array(array(array('level', 99)), array(array('level', 0))), array($sent($only->getCmd('action', 'open')), $sent($only->getCmd('action', 'close'))));
+$chambre->preRemove();
+check('écoute retirée à la suppression', 0, count(listener::$all));
+
 if (isset($argv[1])) {
+  $mixed->setConfiguration('tile', array('layout' => 'windows', 'width' => 380, 'height' => 200));
   // php tests/run.php fichier.html : enregistre des tuiles d'exemple, à ouvrir dans un navigateur
   file_put_contents($argv[1], implode("\n", array_map(function ($_eqLogic) {
     return $_eqLogic->toHtml('dashboard');
@@ -477,11 +632,15 @@ if (isset($argv[1])) {
     array('layout' => 'list', 'width' => 300, 'memberButtons' => 1, 'background' => '#24425c', 'text' => '#ffffff', 'button' => '#f4b52e', 'radius' => 18, 'hideSlider' => 1),
     array('layout' => 'windows'),
     array('width' => 150, 'height' => 120, 'hideSlider' => 1, 'hideButtons' => 1, 'hideRefresh' => 1),
+    array('width' => 200, 'height' => 130),
+    array('layout' => 'windows', 'width' => 420, 'height' => 180),
+    array('layout' => 'list', 'width' => 300),
   );
   foreach ($styles as $index => $style) {
     $last->setConfiguration('tile', $style);
     file_put_contents($argv[1], "\n" . str_replace('__1__', "__s{$index}__", $last->toHtml('dashboard')), FILE_APPEND);
   }
+  file_put_contents($argv[1], "\n" . $bureau->toHtml('dashboard') . $chambre->toHtml('dashboard') . $mixed->toHtml('dashboard'), FILE_APPEND);
 }
 
 echo "\n$count vérifications, $failures échec(s)\n";

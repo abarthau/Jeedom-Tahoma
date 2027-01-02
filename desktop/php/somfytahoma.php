@@ -28,6 +28,11 @@ $eqLogics = eqLogic::byType($plugin->getId());
 				<br>
 				<span>{{Ajouter un groupe}}</span>
 			</div>
+			<div class="cursor logoSecondary" id="bt_somfytahomaExternal">
+				<i class="fas fa-plus-circle"></i>
+				<br>
+				<span>{{Ajouter un volet externe}}</span>
+			</div>
 			<div class="cursor logoSecondary" id="bt_somfytahomaHealth">
 				<i class="fas fa-medkit"></i>
 				<br>
@@ -170,6 +175,37 @@ $eqLogics = eqLogic::byType($plugin->getId());
 									<span class="eqLogicAttr label label-info" data-l1key="logicalId"></span>
 								</div>
 							</div>
+							</div>
+							<div class="somfytahomaExternal" style="display:none;">
+								<span class="help-block">{{Ce volet relaie les commandes d'un autre plugin. Ses réglages d'origine ne changent pas.}}</span>
+								<div class="form-group">
+									<label class="col-sm-4 control-label">{{Type}}</label>
+									<div class="col-sm-7">
+										<select class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="externalType">
+											<?php
+											foreach (somfytahomaMapper::SUPPORTED as $type => $label) {
+												echo '<option value="' . $type . '">' . $label . '</option>';
+											}
+											?>
+										</select>
+									</div>
+								</div>
+								<?php
+								foreach (somfytahoma::linkLabels() as $link => $label) {
+									$isInfo = somfytahoma::LINKS[$link][0] == 'info';
+									echo '<div class="form-group"><label class="col-sm-4 control-label">' . $label . '</label><div class="col-sm-7"><div class="input-group">';
+									echo '<input type="text" class="eqLogicAttr form-control input-sm roundedLeft" data-l1key="configuration" data-l2key="link" data-l3key="' . $link . '" placeholder="' . ($isInfo ? '{{Aucune : position inconnue}}' : '{{Aucune}}') . '">';
+									echo '<span class="input-group-btn"><a class="btn btn-default btn-sm roundedRight stPickCmd" data-type="' . ($isInfo ? 'info' : 'action') . '"' . ($link == 'set_position' ? ' data-subtype="slider"' : '') . ' title="{{Choisir une commande}}"><i class="fas fa-list-alt"></i></a></span>';
+									echo '</div></div></div>';
+								}
+								?>
+								<div class="form-group">
+									<label class="col-sm-4 control-label">{{Options}}</label>
+									<div class="col-sm-7">
+										<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="invert">{{Position inversée}} <sup><i class="fas fa-question-circle tooltips" title="{{À cocher si l'autre plugin compte 100 pour un volet fermé.}}"></i></sup></label>
+										<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="estimate">{{Supposer la position}} <sup><i class="fas fa-question-circle tooltips" title="{{Sans commande de position : affiche celle du dernier ordre envoyé par Jeedom. Elle est fausse si le volet est actionné autrement.}}"></i></sup></label>
+									</div>
+								</div>
 							</div>
 							<div class="somfytahomaGroup" style="display:none;">
 								<div class="form-group somfytahomaAll">

@@ -19,7 +19,7 @@ class somfytahoma extends eqLogic {
     'open' => 'fa-arrow-up',
     'stop' => 'fa-stop',
     'close' => 'fa-arrow-down',
-    'my' => 'fa-star',
+    'my' => 'fa-wind',
     'set_position' => 'fa-arrows-alt-v',
     'set_position_slow' => 'fa-volume-mute',
     'set_orientation' => 'fa-sliders-h',
@@ -404,7 +404,7 @@ class somfytahoma extends eqLogic {
       $result[$isNew ? 'created' : 'updated'][] = $eqLogic->getName();
     }
     foreach (self::byType(__CLASS__) as $eqLogic) {
-      if ($eqLogic->isGroup()) {
+      if ($eqLogic->isGroup() || $eqLogic->isExternal()) {
         continue;
       }
       if (!isset($seen[$eqLogic->getLogicalId()])) {
@@ -543,6 +543,9 @@ class somfytahoma extends eqLogic {
   }
 
   public function infoValue($_logicalId) {
+    if (!$this->isActiveCmd($_logicalId)) {
+      return null;
+    }
     $cmd = $this->getCmd('info', $_logicalId);
     return is_object($cmd) ? $cmd->execCmd() : null;
   }
@@ -562,7 +565,6 @@ class somfytahoma extends eqLogic {
     $this->ensureCmd('failed', __('En échec', __FILE__), 'info', 'binary', $order++, array('visible' => false));
   }
 
-  // Le bouton « Ajouter un groupe » crée un équipement sans identifiant Somfy
   /** Image de l'équipement selon son type. Celle choisie dans Jeedom passe avant. */
   public function getImage() {
     $custom = method_exists($this, 'getCustomImage') ? $this->getCustomImage() : null;
@@ -578,6 +580,319 @@ class somfytahoma extends eqLogic {
     return 'plugins/somfytahoma/core/img/' . $image . '.svg';
   }
 
+  /* ---------------------------- Volets externes ---------------------------- */
+
+  /**
+   * Un volet externe relaie les commandes d'un volet d'un autre plugin.
+   * Chaque liaison : type attendu, puis types génériques Jeedom reconnus.
+   */
+  const LINKS = array(
+    'open' => array('action', array('FLAP_UP', 'FLAP_BSO_UP')),
+    'stop' => array('action', array('FLAP_STOP')),
+    'close' => array('action', array('FLAP_DOWN', 'FLAP_BSO_DOWN')),
+    'my' => array('action', array()),
+    'set_position' => array('action', array('FLAP_SLIDER')),
+    'position' => array('info', array('FLAP_STATE', 'FLAP_BSO_STATE')),
+  );
+
+  public static function linkLabels() {
+    return array(
+      'open' => __('Ouvrir', __FILE__),
+      'stop' => __('Stop', __FILE__),
+      'close' => __('Fermer', __FILE__),
+      'my' => __('Position favorite', __FILE__),
+      'set_position' => __('Régler la position', __FILE__),
+      'position' => __('Position ou état', __FILE__),
+    );
+  }
+
+  public function isExternal() {
+    return $this->getConfiguration('type') == 'external';
+  }
+
+  /** @return string identifiant de la commande liée, ou '' */
+  private function linkId($_link) {
+    $links = $this->getConfiguration('link');
+    $value = (is_array($links) && isset($links[$_link])) ? trim((string) $links[$_link]) : '';
+    return preg_match('/^#?(\d+)#?$/', $value, $match) ? $match[1] : '';
+  }
+
+  /** @return cmd|null */
+  private function linkedCmd($_link) {
+    $id = $this->linkId($_link);
+    $cmd = $id == '' ? null : cmd::byId($id);
+    return is_object($cmd) ? $cmd : null;
+  }
+
+  /** La position est-elle déduite du dernier ordre, faute de retour d'état ? */
+  private function isEstimated() {
+    return $this->isExternal() && $this->getConfiguration('estimate') == 1 && $this->linkId('position') == '';
+  }
+
+  /** Une commande dont la liaison a été retirée reste dans Jeedom, mais ne sert plus */
+  private function isActiveCmd($_logicalId) {
+    if (!$this->isExternal()) {
+      return true;
+    }
+    switch ($_logicalId) {
+      case 'open':
+      case 'close':
+        // À défaut, le réglage de position sait aussi ouvrir et fermer
+        return $this->linkId($_logicalId) != '' || $this->linkId('set_position') != '';
+      case 'stop':
+      case 'my':
+      case 'set_position':
+        return $this->linkId($_logicalId) != '';
+      case 'position':
+        if ($this->isEstimated()) {
+          return true;
+        }
+        $source = $this->linkedCmd('position');
+        return $source !== null && $source->getSubType() != 'binary';
+      case 'opened':
+        return $this->linkId('position') != '' || $this->isEstimated();
+    }
+    return true;
+  }
+
+  /** Volets des autres plugins, reconnus par leurs types génériques Jeedom */
+  public static function findExternal() {
+    $used = array();
+    foreach (self::byType(__CLASS__) as $eqLogic) {
+      if ($eqLogic->isExternal()) {
+        foreach (array_keys(self::LINKS) as $link) {
+          $used[$eqLogic->linkId($link)] = true;
+        }
+      }
+    }
+    $found = array();
+    foreach (self::LINKS as $link => $definition) {
+      foreach ($definition[1] as $generic) {
+        $cmds = cmd::byGenericType($generic);
+        foreach (is_array($cmds) ? $cmds : array() as $cmd) {
+          $eqLogic = $cmd->getEqLogic();
+          if (!is_object($eqLogic) || $eqLogic->getEqType_name() == __CLASS__ || $cmd->getType() != $definition[0]) {
+            continue;
+          }
+          $id = $eqLogic->getId();
+          if (!isset($found[$id])) {
+            $found[$id] = array('eqLogic' => $eqLogic, 'links' => array(), 'used' => false);
+          }
+          if (!isset($found[$id]['links'][$link])) {
+            $found[$id]['links'][$link] = '#' . $cmd->getId() . '#';
+            $found[$id]['used'] = $found[$id]['used'] || isset($used[$cmd->getId()]);
+          }
+        }
+      }
+    }
+    // Un état seul (une porte de garage, par exemple) ne se commande pas
+    return array_filter($found, function ($_shutter) {
+      return array_intersect(array('open', 'close', 'set_position'), array_keys($_shutter['links'])) != array();
+    });
+  }
+
+  /** @return somfytahoma nouveau volet externe, déjà enregistré */
+  public static function addExternal($_name, array $_links = array()) {
+    if (trim((string) $_name) == '') {
+      throw new Exception(__('Donnez un nom au volet', __FILE__));
+    }
+    $eqLogic = new somfytahoma();
+    $eqLogic->setEqType_name(__CLASS__);
+    $eqLogic->setLogicalId('external::' . uniqid());
+    $eqLogic->setName(self::freeName($_name));
+    $eqLogic->setConfiguration('type', 'external');
+    $eqLogic->setConfiguration('externalType', 'RollerShutter');
+    $eqLogic->setConfiguration('link', $_links);
+    $eqLogic->setCategory('opening', 1);
+    $eqLogic->setIsEnable(1);
+    $eqLogic->setIsVisible(1);
+    $eqLogic->save();
+    return $eqLogic;
+  }
+
+  public function preSave() {
+    if (!$this->isExternal()) {
+      return;
+    }
+    $type = $this->getConfiguration('externalType');
+    $this->setConfiguration('uiClass', isset(somfytahomaMapper::SUPPORTED[$type]) ? $type : 'RollerShutter');
+    $this->setConfiguration('protocol', __('Externe', __FILE__));
+    $links = $this->getConfiguration('link');
+    $labels = self::linkLabels();
+    foreach (self::LINKS as $link => $definition) {
+      $value = (is_array($links) && isset($links[$link])) ? trim((string) $links[$link]) : '';
+      if ($value == '') {
+        continue;
+      }
+      if ($this->linkId($link) == '') {
+        throw new Exception($labels[$link] . ' : ' . __('commande introuvable', __FILE__) . ' ' . $value);
+      }
+      $cmd = $this->linkedCmd($link);
+      if ($cmd === null) {
+        // Commande supprimée depuis : ne pas bloquer la sauvegarde des autres réglages
+        continue;
+      }
+      if ($cmd->getType() != $definition[0] || ($link == 'set_position' && $cmd->getSubType() != 'slider')) {
+        throw new Exception($labels[$link] . ' : ' . ($link == 'set_position'
+          ? __('choisissez une commande action de type curseur', __FILE__)
+          : ($definition[0] == 'info' ? __('choisissez une commande info', __FILE__) : __('choisissez une commande action', __FILE__))));
+      }
+      $source = $cmd->getEqLogic();
+      if (is_object($source) && $source->getEqType_name() == __CLASS__) {
+        throw new Exception($labels[$link] . ' : ' . __('choisissez une commande d\'un autre plugin', __FILE__));
+      }
+    }
+  }
+
+  private function createExternalCommands() {
+    $order = 0;
+    $isAwning = $this->getConfiguration('uiClass') == 'Awning';
+    $range = array('unit' => '%', 'range' => true);
+    $definitions = array(
+      'position' => array(__('Position', __FILE__), 'info', 'numeric', $range + array('generic' => 'FLAP_STATE', 'widget' => 'core::shutter')),
+      'opened' => array($isAwning ? __('Déployé', __FILE__) : __('Ouvert', __FILE__), 'info', 'binary', array('visible' => false)),
+      'open' => array($isAwning ? __('Déployer', __FILE__) : __('Ouvrir', __FILE__), 'action', 'other', array('generic' => 'FLAP_UP')),
+      'stop' => array(__('Stop', __FILE__), 'action', 'other', array('generic' => 'FLAP_STOP')),
+      'close' => array($isAwning ? __('Rentrer', __FILE__) : __('Fermer', __FILE__), 'action', 'other', array('generic' => 'FLAP_DOWN')),
+      'my' => array(__('Position favorite (My)', __FILE__), 'action', 'other', array()),
+      'set_position' => array(__('Régler la position', __FILE__), 'action', 'slider', $range + array('generic' => 'FLAP_SLIDER', 'link' => 'position')),
+    );
+    foreach ($definitions as $logicalId => $definition) {
+      if ($this->isActiveCmd($logicalId)) {
+        $this->ensureCmd($logicalId, $definition[0], $definition[1], $definition[2], $order, $definition[3]);
+      }
+      $order++;
+    }
+    $this->ensureCmd('execution', __('Dernière exécution', __FILE__), 'info', 'string', $order, array('visible' => false));
+    $this->createFailedCmd();
+  }
+
+  /** Jeedom prévient le plugin à chaque changement de la position d'origine */
+  private function updateListener() {
+    $option = array('eqLogic_id' => (int) $this->getId());
+    $listener = listener::byClassAndFunction(__CLASS__, 'externalEvent', $option);
+    $source = $this->getIsEnable() == 1 ? $this->linkedCmd('position') : null;
+    if ($source === null) {
+      if (is_object($listener)) {
+        $listener->remove();
+      }
+      return;
+    }
+    if (!is_object($listener)) {
+      $listener = new listener();
+      $listener->setClass(__CLASS__);
+      $listener->setFunction('externalEvent');
+      $listener->setOption($option);
+    }
+    $listener->emptyEvent();
+    $listener->addEvent($source->getId());
+    $listener->save();
+  }
+
+  /** Appelée par Jeedom, voir updateListener */
+  public static function externalEvent($_option) {
+    $eqLogic = self::byId($_option['eqLogic_id']);
+    if (!is_object($eqLogic) || !$eqLogic->isExternal() || $eqLogic->getIsEnable() != 1) {
+      return;
+    }
+    $eqLogic->applyExternalValue($_option['value']);
+    self::refreshGroups();
+  }
+
+  private function refreshExternal() {
+    $source = $this->linkedCmd('position');
+    if ($source !== null) {
+      $this->applyExternalValue($source->execCmd());
+    }
+  }
+
+  private function applyExternalValue($_value) {
+    $source = $this->linkedCmd('position');
+    if ($source === null || !is_numeric($_value)) {
+      return;
+    }
+    $invert = $this->getConfiguration('invert') == 1;
+    if ($source->getSubType() == 'binary') {
+      $this->checkAndUpdateCmd('opened', (($_value != 0) xor $invert) ? 1 : 0);
+      return;
+    }
+    list($min, $max) = self::cmdRange($source);
+    $percent = max(0, min(100, ($_value - $min) * 100 / ($max - $min)));
+    // Les volets Z-Wave s'arrêtent à 99
+    $percent = $percent >= 99 ? 100 : (int) round($percent);
+    $this->applyPosition($invert ? 100 - $percent : $percent);
+  }
+
+  private function applyPosition($_percent) {
+    $this->checkAndUpdateCmd('position', $_percent);
+    $this->checkAndUpdateCmd('opened', $_percent > 0 ? 1 : 0);
+  }
+
+  private static function cmdRange($_cmd) {
+    $min = $_cmd->getConfiguration('minValue');
+    $max = $_cmd->getConfiguration('maxValue');
+    $min = is_numeric($min) ? (float) $min : 0;
+    $max = is_numeric($max) ? (float) $max : 100;
+    return $max > $min ? array($min, $max) : array(0, 100);
+  }
+
+  /**
+   * Prépare l'ordre à relayer.
+   * @return array|null cmd, options et position visée (null si inconnue) ; null si l'action n'est pas prise en charge
+   */
+  private function prepareExternal($_logicalId, $_slider) {
+    $targets = array('open' => 100, 'close' => 0);
+    $percent = $_logicalId == 'set_position' ? max(0, min(100, $_slider)) : (isset($targets[$_logicalId]) ? $targets[$_logicalId] : null);
+    $cmd = $this->linkedCmd($_logicalId);
+    if ($_logicalId != 'set_position' && $cmd !== null) {
+      return array('cmd' => $cmd, 'options' => null, 'percent' => $percent);
+    }
+    if ($percent === null) {
+      return null;
+    }
+    $cmd = $this->linkedCmd('set_position');
+    if ($cmd !== null) {
+      list($min, $max) = self::cmdRange($cmd);
+      $value = $this->getConfiguration('invert') == 1 ? 100 - $percent : $percent;
+      return array('cmd' => $cmd, 'options' => array('slider' => (int) round($min + $value * ($max - $min) / 100)), 'percent' => $percent);
+    }
+    // Sans réglage de position, 0 % et 100 % restent possibles
+    if ($_logicalId == 'set_position' && ($percent <= 0 || $percent >= 100)) {
+      return $this->prepareExternal($percent <= 0 ? 'close' : 'open', null);
+    }
+    return null;
+  }
+
+  /** @return string raison de l'échec, ou '' */
+  private function sendExternal(array $_order) {
+    try {
+      $_order['cmd']->execCmd($_order['options']);
+    } catch (Throwable $e) {
+      $this->markFailed($e->getMessage());
+      $this->alertFailure($e->getMessage());
+      return $e->getMessage() != '' ? $e->getMessage() : get_class($e);
+    }
+    log::add(__CLASS__, 'debug', $this->getHumanName() . ' -> ' . $_order['cmd']->getHumanName() . ' ' . json_encode($_order['options']));
+    $this->checkAndUpdateCmd('execution', __('Ordre transmis', __FILE__));
+    $this->checkAndUpdateCmd('failed', 0);
+    if ($this->isEstimated() && $_order['percent'] !== null) {
+      $this->applyPosition((int) round($_order['percent']));
+    }
+    return '';
+  }
+
+  public function preRemove() {
+    if ($this->isExternal()) {
+      $listener = listener::byClassAndFunction(__CLASS__, 'externalEvent', array('eqLogic_id' => (int) $this->getId()));
+      if (is_object($listener)) {
+        $listener->remove();
+      }
+    }
+  }
+
+  /* ----------------------------- Enregistrement ---------------------------- */
+
+  // Le bouton « Ajouter un groupe » crée un équipement sans identifiant Somfy
   public function preInsert() {
     if ($this->getLogicalId() == '') {
       $this->setLogicalId('group::' . uniqid());
@@ -597,6 +912,11 @@ class somfytahoma extends eqLogic {
   public function postSave() {
     if ($this->isGroup()) {
       $this->refreshGroup();
+    } elseif ($this->isExternal()) {
+      $this->createExternalCommands();
+      $this->updateListener();
+      $this->refreshExternal();
+      self::refreshGroups();
     }
     // La couleur a pu changer : les tableaux de bord ouverts redessinent la tuile
     $this->refreshWidget();
@@ -610,10 +930,24 @@ class somfytahoma extends eqLogic {
       } else {
         $eqLogic->createFailedCmd();
       }
+      $eqLogic->showMyCmd();
     }
     self::ensureAllGroup();
     self::addMissingIcons();
     self::refreshGroups();
+  }
+
+  /**
+   * Jusqu'à la 1.4.0, la position favorite portait une étoile, peu parlante : elle prend le symbole vent et s'affiche.
+   * L'étoile disparaît au passage, donc une commande masquée ensuite le reste. Un symbole personnel n'est pas touché.
+   */
+  private function showMyCmd() {
+    $cmd = $this->getCmd('action', 'my');
+    if (is_object($cmd) && $cmd->getDisplay('icon') == '<i class="fas fa-star"></i>') {
+      $cmd->setDisplay('icon', '<i class="fas ' . self::ICONS['my'] . '"></i>');
+      $cmd->setIsVisible(1);
+      $cmd->save();
+    }
   }
 
   /* ----------------------------- Commandes Somfy --------------------------- */
@@ -642,7 +976,17 @@ class somfytahoma extends eqLogic {
     $targets = $this->isGroup() ? $this->getMembers() : array($this);
     $commands = array();
     $concerned = array();
+    $external = array();
     foreach ($targets as $target) {
+      if ($target->isExternal()) {
+        $order = $target->prepareExternal($_logicalId, $_slider);
+        if ($order !== null) {
+          $external[] = array($target, $order);
+        } else {
+          log::add(__CLASS__, 'debug', $target->getHumanName() . ' : ' . $_logicalId . ' ' . __('non pris en charge, ignoré', __FILE__));
+        }
+        continue;
+      }
       $command = $target->prepareCommand($_logicalId, $_slider);
       if ($command === null) {
         log::add(__CLASS__, 'debug', $target->getHumanName() . ' : ' . $_logicalId . ' ' . __('non pris en charge, ignoré', __FILE__));
@@ -651,11 +995,32 @@ class somfytahoma extends eqLogic {
       $commands[$target->getLogicalId()] = $command;
       $concerned[] = $target;
     }
-    if (!$commands) {
+    if (!$commands && !$external) {
       throw new Exception($this->isGroup()
         ? __('Aucun volet du groupe n\'accepte cette commande :', __FILE__) . ' ' . $this->getHumanName()
-        : __('Commande inconnue, relancez une synchronisation :', __FILE__) . ' ' . $this->getHumanName());
+        : ($this->isExternal() ? __('Aucune commande liée pour cette action :', __FILE__) : __('Commande inconnue, relancez une synchronisation :', __FILE__)) . ' ' . $this->getHumanName());
     }
+    // Les autres marques d'abord : une panne de Somfy ne doit pas les retenir, et inversement
+    $errors = array();
+    foreach ($external as $item) {
+      $error = $item[0]->sendExternal($item[1]);
+      if ($error != '') {
+        $errors[] = $item[0]->getHumanName() . ' : ' . $error;
+      }
+    }
+    if ($external) {
+      self::refreshGroups();
+    }
+    if ($commands) {
+      $this->sendSomfy($commands, $concerned);
+    }
+    if ($errors) {
+      throw new Exception(implode(' ; ', $errors));
+    }
+  }
+
+  /** Envoie un seul ordre Somfy pour tous les volets concernés */
+  private function sendSomfy(array $commands, array $concerned) {
     $label = 'Jeedom - ' . $this->getName();
     $client = self::getClient();
     try {
@@ -995,6 +1360,9 @@ class somfytahoma extends eqLogic {
     $unit = array('infos' => array(), 'actions' => array(), 'awning' => $this->getConfiguration('uiClass') == 'Awning');
     foreach ($this->getCmd() as $cmd) {
       $logicalId = $cmd->getLogicalId();
+      if (!$this->isActiveCmd($logicalId)) {
+        continue;
+      }
       if ($cmd->getType() == 'info') {
         if (in_array($logicalId, array('position', 'orientation', 'opened', 'open_count', 'moving', 'available', 'failed', 'execution'))) {
           $unit['infos'][$logicalId] = array('id' => $cmd->getId(), 'value' => $cmd->execCmd());
@@ -1022,16 +1390,28 @@ class somfytahoma extends eqLogic {
     return $html == '' ? '' : '<div class="stButtons">' . $html . '</div>';
   }
 
-  private static function tileSliders(array $_unit) {
-    $html = '';
-    foreach (array('set_position' => 'position', 'set_orientation' => 'orientation') as $logicalId => $linked) {
-      if (isset($_unit['actions'][$logicalId]) && $_unit['actions'][$logicalId]['visible']) {
-        $action = $_unit['actions'][$logicalId];
-        $value = isset($_unit['infos'][$linked]) ? (int) $_unit['infos'][$linked]['value'] : 0;
-        $html .= '<div class="stRange">' . self::tileIcon($logicalId, $action) . '<input type="range" class="stSlider" min="0" max="100" step="5" value="' . $value . '" data-stcmd="' . $action['id'] . '" data-stinfo="' . $linked . '" title="' . htmlspecialchars($action['name'], ENT_QUOTES) . '"></div>';
-      }
+  /** Curseur vertical de position, à droite des dessins */
+  private static function tileSlider(array $_unit, $_style) {
+    if (!isset($_unit['actions']['set_position']) || !$_unit['actions']['set_position']['visible']) {
+      return '';
     }
-    return $html;
+    $action = $_unit['actions']['set_position'];
+    $name = htmlspecialchars($action['name'], ENT_QUOTES);
+    $labels = $_unit['awning'] ? array(__('Rentré', __FILE__), __('Déployé', __FILE__)) : array(__('Ouvert', __FILE__), __('Fermé', __FILE__));
+    return '<div class="stSide" style="' . $_style . '"><span>' . $labels[0] . '</span>'
+      . '<div class="stSlider" role="slider" tabindex="0" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-label="' . $name . '" title="' . $name . '" data-stcmd="' . $action['id'] . '">'
+      . '<div class="stRail"><div class="stFill"></div><div class="stThumb"><div class="stBubble"></div></div></div></div>'
+      . '<span>' . $labels[1] . '</span></div>';
+  }
+
+  /** Curseur horizontal d'orientation des lames, sous les boutons */
+  private static function tileOrientation(array $_unit) {
+    if (!isset($_unit['actions']['set_orientation']) || !$_unit['actions']['set_orientation']['visible']) {
+      return '';
+    }
+    $action = $_unit['actions']['set_orientation'];
+    $value = isset($_unit['infos']['orientation']) ? (int) $_unit['infos']['orientation']['value'] : 0;
+    return '<div class="stRange">' . self::tileIcon('set_orientation', $action) . '<input type="range" class="stInput" min="0" max="100" step="5" value="' . $value . '" data-stcmd="' . $action['id'] . '" data-stinfo="orientation" title="' . htmlspecialchars($action['name'], ENT_QUOTES) . '"></div>';
   }
 
   /**
@@ -1088,6 +1468,7 @@ class somfytahoma extends eqLogic {
       }
     }
 
+    $slider = $show['Slider'] ? self::tileSlider($main, $this->getTileStyle()) : '';
     $columns = ($layout == 'windows') ? $this->tileNumber('columns', 1, 50) : 1;
     if ($columns === null) {
       $columns = max(1, count($units));
@@ -1096,7 +1477,7 @@ class somfytahoma extends eqLogic {
       // Largeur de départ adaptée au nombre de volets, tant que rien n'a été choisi
       $gap = $this->tileNumber('gap', 0, 200);
       $window = $this->tileNumber('winWidth', 10, 2000);
-      $replace['#width#'] = max(120, $columns * (($window === null ? 70 : $window) + ($gap === null ? 10 : $gap)) + 20) . 'px';
+      $replace['#width#'] = max(120, $columns * (($window === null ? 70 : $window) + ($gap === null ? 10 : $gap)) + 20 + ($slider == '' ? 0 : 55)) . 'px';
     }
 
     unset($main['actions']['refresh']);
@@ -1143,7 +1524,8 @@ class somfytahoma extends eqLogic {
     $replace['#st_layout#'] = 'stLayout-' . $layout . ($data['click'] ? ' stClickable' : '');
     $replace['#st_style#'] = $this->tileContentStyle($columns);
     $replace['#st_units#'] = $html;
-    $replace['#st_footer#'] = $status . ($show['Buttons'] ? self::tileButtons($main) : '') . ($show['Slider'] ? self::tileSliders($main) : '');
+    $replace['#st_slider#'] = $slider;
+    $replace['#st_footer#'] = $status . ($show['Buttons'] ? self::tileButtons($main) : '') . ($show['Slider'] ? self::tileOrientation($main) : '');
     $replace['#st_data#'] = json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     return $this->postToHtml($_version, template_replace($replace, getTemplate('core', $version, 'somfytahoma', __CLASS__)));
   }

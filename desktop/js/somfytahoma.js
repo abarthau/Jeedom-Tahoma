@@ -100,14 +100,36 @@ document.getElementById('bt_somfytahomaSync').addEventListener('click', function
   })
 })
 
-/* Page Santé */
-document.getElementById('bt_somfytahomaHealth').addEventListener('click', function () {
-  var url = 'index.php?v=d&plugin=somfytahoma&modal=health'
+function openPluginModal(_modal, _title) {
+  var url = 'index.php?v=d&plugin=somfytahoma&modal=' + _modal
   if (typeof jeeDialog !== 'undefined' && typeof jeeDialog.dialog === 'function') {
-    jeeDialog.dialog({ id: 'jee_modal', title: '{{Santé des volets Somfy}}', contentUrl: url })
+    jeeDialog.dialog({ id: 'jee_modal', title: _title, contentUrl: url })
   } else {
-    $('#md_modal').dialog({ title: '{{Santé des volets Somfy}}' }).load(url).dialog('open')
+    $('#md_modal').dialog({ title: _title }).load(url).dialog('open')
   }
+}
+
+document.getElementById('bt_somfytahomaHealth').addEventListener('click', function () {
+  openPluginModal('health', '{{Santé des volets Somfy}}')
+})
+
+document.getElementById('bt_somfytahomaExternal').addEventListener('click', function () {
+  openPluginModal('external', '{{Ajouter des volets d\'autres plugins}}')
+})
+
+/* Choix d'une commande à relayer, pour un volet externe */
+document.querySelectorAll('.somfytahomaExternal .stPickCmd').forEach(function (_button) {
+  _button.addEventListener('click', function () {
+    var filter = { type: _button.getAttribute('data-type') }
+    if (_button.getAttribute('data-subtype')) {
+      filter.subType = _button.getAttribute('data-subtype')
+    }
+    jeedom.cmd.getSelectModal({ cmd: filter }, function (_result) {
+      var field = _button.closest('.input-group').querySelector('.eqLogicAttr')
+      field.value = _result.human
+      field.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+  })
 })
 
 /* Appelée par Jeedom à l'ouverture d'un équipement : un groupe et un volet n'ont pas les mêmes réglages */
@@ -115,7 +137,9 @@ function printEqLogic(_eqLogic) {
   var configuration = isset(_eqLogic.configuration) ? _eqLogic.configuration : {}
   var isGroup = configuration.type == 'group'
   var isAll = configuration.allShutters == 1
-  $('.somfytahomaDevice').toggle(!isGroup)
+  var isExternal = configuration.type == 'external'
+  $('.somfytahomaDevice').toggle(!isGroup && !isExternal)
+  $('.somfytahomaExternal').toggle(isExternal)
   $('.somfytahomaGroup').toggle(isGroup)
   $('.somfytahomaAll').toggle(isAll)
   $('.somfytahomaGroup .somfytahomaMembers').toggle(!isAll)

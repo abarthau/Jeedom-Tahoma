@@ -21,6 +21,7 @@
 - **Pilotage** : ouvrir, fermer, stop, position favorite (My), position de 0 à 100 %. Vitesse silencieuse et orientation des lames si le moteur les accepte.
 - **Retour d'état** : position, mouvement, disponibilité, signal radio et batterie, y compris quand le volet est manœuvré à la télécommande.
 - **Groupes** : « Tous les volets » est créé automatiquement, et vous composez les vôtres. La box reçoit un seul ordre pour tout le groupe.
+- **Volets externes** : les volets de vos autres plugins Jeedom ont le même widget et rejoignent vos groupes.
 - **Alertes d'échec** : un message Jeedom indique le volet et la raison, et une info « En échec » est utilisable en scénario.
 - **Widgets paramétrables** pour vos designs : compact, façade ou liste, taille en pixels, couleurs et fond transparent, avec aperçu et modèles réutilisables. Sept couleurs de volet, dont trois bois, ou une couleur personnalisée.
 - **Page Santé** : l'état de la connexion et de chaque volet.
