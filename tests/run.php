@@ -449,6 +449,47 @@ foreach (array_keys(somfytahomaMapper::SUPPORTED) as $type) {
 }
 check('une image pour chaque type accepté', array(), $withoutImage);
 
+echo "Position favorite des volets ogp\n";
+$ogp = function (array $_aliases) {
+  return array('definition' => array('uiClass' => 'Shutter', 'commands' => array(array('commandName' => 'goToAlias'), array('commandName' => 'setClosure'), array('commandName' => 'open'))),
+    'attributes' => array(array('name' => 'core:SupportedAliases', 'type' => 10, 'value' => $_aliases)));
+};
+$favorite = array('id' => 1, 'type' => 'favorite1', 'features' => array('a'));
+$vent = array('id' => '55299', 'type' => 'ventilation', 'features' => array('openClosePosition'));
+check('favorite avant ventilation', array('1', '55299', ''), array(somfytahomaMapper::myAlias($ogp(array($vent, $favorite))), somfytahomaMapper::myAlias($ogp(array($vent))), somfytahomaMapper::myAlias($ogp(array()))));
+check('numéro le plus complet', '7', somfytahomaMapper::myAlias($ogp(array($favorite, array('id' => 7, 'type' => 'favorite1', 'features' => array('a', 'b'))))));
+check('sans position nommée : pas de commande', false, isset(somfytahomaMapper::actions($ogp(array()))['my']));
+$shutter = new somfytahoma();
+$shutter->setEqType_name('somfytahoma');
+$shutter->setLogicalId(SALON);
+$shutter->setName('Volet ogp');
+$shutter->setIsEnable(1);
+$shutter->setConfiguration('uiClass', 'Shutter');
+$shutter->save();
+$winds = function () use ($shutter) {
+  return substr_count($shutter->toHtml('dashboard'), 'fa-wind');
+};
+$press = function () use ($shutter) {
+  $prepare = new ReflectionMethod('somfytahoma', 'prepareCommand');
+  $prepare->setAccessible(true);
+  return $prepare->invoke($shutter, 'my', null);
+};
+$shutter->createCommands($ogp(array()));
+check('ni position ni réglage : pas de bouton', array(0, null), array($winds(), $press()));
+$shutter->setConfiguration('ventPosition', '15');
+$shutter->save();
+check('position réglée : bouton et ordre', array(1, array('name' => 'setClosure', 'parameters' => array(85))), array($winds(), $press()));
+$shutter->setConfiguration('ventPosition', '');
+$shutter->save();
+check('réglage effacé : bouton retiré', array(0, null), array($winds(), $press()));
+$shutter->createCommands($ogp(array($vent)));
+check('synchronisation : position du volet', array(1, array('name' => 'goToAlias', 'parameters' => array('55299'))), array($winds(), $press()));
+$shutter->createCommands($ogp(array($vent, $favorite)));
+check('numéro mis à jour', array('1'), $press()['parameters']);
+eqLogic::$all = array_values(array_filter(eqLogic::$all, function ($_eqLogic) use ($shutter) {
+  return $_eqLogic !== $shutter;
+}));
+
 echo "Widgets de groupe\n";
 $last->setConfiguration('tile', array('layout' => 'windows', 'width' => '640', 'height' => '220', 'columns' => '2', 'title' => 'Étage <ouest>', 'background' => '#102030', 'opacity' => '50', 'text' => 'rouge;}', 'hideSlider' => '1', 'memberButtons' => '1', 'click' => 'toggle', 'winHeight' => 'abc'));
 $last->setConfiguration('memberOrder', array($salon->getId() => '1', $cuisine->getId() => '', somfytahoma::byLogicalId(RTS, 'somfytahoma')->getId() => '2'));
@@ -548,6 +589,11 @@ $chambre->setConfiguration('invert', 1);
 $chambre->save();
 check('position inversée, lecture et ordre', array(100, array(array('level', 99))), array($chambre->infoValue('position'), $sent($chambre->getCmd('action', 'set_position'), array('slider' => 0))));
 $chambre->setConfiguration('invert', 0);
+$chambre->save();
+$chambre->setConfiguration('ventPosition', '20');
+$chambre->save();
+check('volet externe : position d\'aération', array(1, array(array('level', 20))), array(substr_count($chambre->toHtml('dashboard'), 'fa-wind'), $sent($chambre->getCmd('action', 'my'))));
+$chambre->setConfiguration('ventPosition', '');
 $chambre->save();
 check('une seule écoute par volet', 1, count(listener::$all));
 

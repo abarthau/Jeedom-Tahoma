@@ -123,6 +123,43 @@ class somfytahomaMapper {
   }
 
   /**
+   * Positions enregistrées dans le volet, annoncées par les volets récents (ogp) à la place de « my ».
+   * Plusieurs numéros peuvent porter le même type : le plus complet est gardé, comme dans l'application Somfy.
+   * @return array type (favorite1, ventilation...) => numéro à transmettre à goToAlias
+   */
+  public static function aliases(array $_device) {
+    $result = array();
+    $features = array();
+    foreach (isset($_device['attributes']) && is_array($_device['attributes']) ? $_device['attributes'] : array() as $attribute) {
+      if (!isset($attribute['name'], $attribute['value']) || $attribute['name'] != 'core:SupportedAliases' || !is_array($attribute['value'])) {
+        continue;
+      }
+      foreach ($attribute['value'] as $alias) {
+        if (!isset($alias['id'], $alias['type'])) {
+          continue;
+        }
+        $count = isset($alias['features']) && is_array($alias['features']) ? count($alias['features']) : 0;
+        if (!isset($result[$alias['type']]) || $count > $features[$alias['type']]) {
+          $result[$alias['type']] = (string) $alias['id'];
+          $features[$alias['type']] = $count;
+        }
+      }
+    }
+    return $result;
+  }
+
+  /** @return string numéro de la position favorite, sinon de la position d'aération, ou '' */
+  public static function myAlias(array $_device) {
+    $aliases = self::aliases($_device);
+    foreach (array('favorite1', 'ventilation') as $type) {
+      if (isset($aliases[$type])) {
+        return $aliases[$type];
+      }
+    }
+    return '';
+  }
+
+  /**
    * Associe chaque action Jeedom à la commande Somfy à envoyer.
    * @return array logicalId => nom de la commande Somfy
    */
@@ -155,6 +192,9 @@ class somfytahomaMapper {
           break;
         }
       }
+    }
+    if (!isset($result['my']) && in_array('goToAlias', $available) && self::myAlias($_device) != '') {
+      $result['my'] = 'goToAlias';
     }
     return $result;
   }

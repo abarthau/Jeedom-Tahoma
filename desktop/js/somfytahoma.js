@@ -141,6 +141,7 @@ function printEqLogic(_eqLogic) {
   $('.somfytahomaDevice').toggle(!isGroup && !isExternal)
   $('.somfytahomaExternal').toggle(isExternal)
   $('.somfytahomaGroup').toggle(isGroup)
+  $('.somfytahomaSingle').toggle(!isGroup)
   $('.somfytahomaAll').toggle(isAll)
   $('.somfytahomaGroup .somfytahomaMembers').toggle(!isAll)
   $('#in_somfytahomaCustom').toggle(configuration.flapColor == 'custom')

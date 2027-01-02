@@ -108,6 +108,8 @@ Vous pouvez aussi :
 
 **Bouton vent** (commande **Position favorite (My)**) : envoie le volet à la position enregistrée dans son moteur, par exemple l'aération. C'est la même que celle de la touche **my** de l'interrupteur ou de la télécommande. Dans un groupe, chaque volet rejoint la sienne.
 
+Selon le volet, le plugin utilise la commande « my », sinon la position nommée `favorite1`, sinon `ventilation`. Celles que la box annonce sont affichées dans la page du volet, ligne **Positions nommées**, après une synchronisation. S'il n'y en a aucune, remplissez **Position d'aération (%)** dans la même page et sauvegardez : le bouton apparaît et envoie le volet à cette position. Ce réglage passe avant la position du volet.
+
 Pour retirer un seul bouton, décochez **Afficher** sur la commande correspondante. Un symbole changé sur la commande l'est aussi dans la tuile. Pour retrouver l'affichage standard de Jeedom, désactivez le template de widget dans la **Configuration avancée** de l'équipement.
 
 ### Taille en pixels

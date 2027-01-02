@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.1
+
+- **Bouton vent sur les volets récents** (modèle `ogp:Shutter`) : ils n'acceptent pas la commande « my », mais leur position favorite ou d'aération est maintenant utilisée. Cliquez sur **Synchroniser** après la mise à jour.
+- **Position d'aération (%)** : nouveau réglage dans la page de chaque volet, si la box n'annonce aucune position ou si vous en préférez une autre. Fonctionne aussi pour les volets externes qui savent régler leur position.
+
 ## 1.5.0
 
 - **Volets externes** : ajoutez les volets de vos autres plugins Jeedom, quelle que soit leur marque. Ils ont le même widget que vos Somfy.

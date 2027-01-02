@@ -144,6 +144,12 @@ $eqLogics = eqLogic::byType($plugin->getId());
 									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="isVisible" checked>{{Visible}}</label>
 								</div>
 							</div>
+							<div class="form-group somfytahomaSingle">
+								<label class="col-sm-4 control-label">{{Position d'aération (%)}} <sup><i class="fas fa-question-circle tooltips" title="{{Position envoyée par le bouton vent : 0 = fermé, 100 = ouvert. Vide : position enregistrée dans le volet, s'il en propose une.}}"></i></sup></label>
+								<div class="col-sm-3">
+									<input type="number" min="0" max="100" class="eqLogicAttr form-control input-sm" data-l1key="configuration" data-l2key="ventPosition" placeholder="{{Celle du volet}}">
+								</div>
+							</div>
 
 						</div>
 
@@ -167,6 +173,12 @@ $eqLogics = eqLogic::byType($plugin->getId());
 								<label class="col-sm-4 control-label">{{Protocole}}</label>
 								<div class="col-sm-6">
 									<span class="eqLogicAttr label label-info" data-l1key="configuration" data-l2key="protocol"></span>
+								</div>
+							</div>
+							<div class="form-group">
+								<label class="col-sm-4 control-label">{{Positions nommées}} <sup><i class="fas fa-question-circle tooltips" title="{{Annoncées par la box à la dernière synchronisation. favorite1 : position favorite. ventilation : aération.}}"></i></sup></label>
+								<div class="col-sm-6">
+									<span class="eqLogicAttr label label-info" data-l1key="configuration" data-l2key="aliases"></span>
 								</div>
 							</div>
 							<div class="form-group">

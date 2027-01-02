@@ -397,6 +397,8 @@ class somfytahoma extends eqLogic {
       }
       $eqLogic->setConfiguration('uiClass', somfytahomaMapper::uiClass($device));
       $eqLogic->setConfiguration('controllableName', isset($device['controllableName']) ? $device['controllableName'] : '');
+      $aliases = array_keys(somfytahomaMapper::aliases($device));
+      $eqLogic->setConfiguration('aliases', $aliases ? implode(', ', $aliases) : __('Aucune', __FILE__));
       $eqLogic->setConfiguration('protocol', strtoupper((string) strtok($url, ':')));
       $eqLogic->save();
       $eqLogic->createCommands($device);
@@ -629,9 +631,26 @@ class somfytahoma extends eqLogic {
     return $this->isExternal() && $this->getConfiguration('estimate') == 1 && $this->linkId('position') == '';
   }
 
+  /** @return int|null position d'aération choisie pour le bouton vent, si le volet sait régler sa position */
+  private function ventPosition() {
+    $value = $this->getConfiguration('ventPosition');
+    if ($this->isGroup() || !is_numeric($value)) {
+      return null;
+    }
+    $adjustable = $this->isExternal() ? $this->linkId('set_position') != '' : is_object($this->getCmd('action', 'set_position'));
+    return $adjustable ? (int) round(max(0, min(100, $value))) : null;
+  }
+
   /** Une commande dont la liaison a été retirée reste dans Jeedom, mais ne sert plus */
   private function isActiveCmd($_logicalId) {
+    if ($_logicalId == 'my' && $this->ventPosition() !== null) {
+      return true;
+    }
     if (!$this->isExternal()) {
+      if ($_logicalId == 'my' && !$this->isGroup()) {
+        $cmd = $this->getCmd('action', 'my');
+        return is_object($cmd) && $cmd->getConfiguration('somfyCommand') != '';
+      }
       return true;
     }
     switch ($_logicalId) {
@@ -841,6 +860,9 @@ class somfytahoma extends eqLogic {
    * @return array|null cmd, options et position visée (null si inconnue) ; null si l'action n'est pas prise en charge
    */
   private function prepareExternal($_logicalId, $_slider) {
+    if ($_logicalId == 'my' && $this->ventPosition() !== null) {
+      return $this->prepareExternal('set_position', $this->ventPosition());
+    }
     $targets = array('open' => 100, 'close' => 0);
     $percent = $_logicalId == 'set_position' ? max(0, min(100, $_slider)) : (isset($targets[$_logicalId]) ? $targets[$_logicalId] : null);
     $cmd = $this->linkedCmd($_logicalId);
@@ -917,6 +939,8 @@ class somfytahoma extends eqLogic {
       $this->updateListener();
       $this->refreshExternal();
       self::refreshGroups();
+    } elseif ($this->ventPosition() !== null) {
+      $this->ensureCmd('my', __('Position favorite (My)', __FILE__), 'action', 'other', (int) $this->getCmd('action', 'set_position')->getOrder(), array());
     }
     // La couleur a pu changer : les tableaux de bord ouverts redessinent la tuile
     $this->refreshWidget();
@@ -957,7 +981,13 @@ class somfytahoma extends eqLogic {
    * @return array|null null si le moteur n'accepte pas cette action
    */
   private function prepareCommand($_logicalId, $_slider) {
+    if ($_logicalId == 'my' && $this->ventPosition() !== null) {
+      return $this->prepareCommand('set_position', $this->ventPosition());
+    }
     $cmd = $this->getCmd('action', $_logicalId);
+    if (is_object($cmd) && $cmd->getConfiguration('somfyCommand') == 'goToAlias') {
+      return array('name' => 'goToAlias', 'parameters' => array((string) $cmd->getConfiguration('somfyAlias')));
+    }
     if (is_object($cmd) && $cmd->getConfiguration('somfyCommand') != '') {
       return somfytahomaMapper::buildCommand($_logicalId, $cmd->getConfiguration('somfyCommand'), $_slider);
     }
@@ -1131,6 +1161,10 @@ class somfytahoma extends eqLogic {
       $cmd = $this->getCmd('action', $logicalId);
       if (is_object($cmd) && $cmd->getConfiguration('somfyCommand') != $somfyCommand) {
         $cmd->setConfiguration('somfyCommand', $somfyCommand);
+        $cmd->save();
+      }
+      if (is_object($cmd) && $somfyCommand == 'goToAlias' && $cmd->getConfiguration('somfyAlias') != somfytahomaMapper::myAlias($_device)) {
+        $cmd->setConfiguration('somfyAlias', somfytahomaMapper::myAlias($_device));
         $cmd->save();
       }
     }
