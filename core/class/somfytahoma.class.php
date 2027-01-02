@@ -563,6 +563,21 @@ class somfytahoma extends eqLogic {
   }
 
   // Le bouton « Ajouter un groupe » crée un équipement sans identifiant Somfy
+  /** Image de l'équipement selon son type. Celle choisie dans Jeedom passe avant. */
+  public function getImage() {
+    $custom = method_exists($this, 'getCustomImage') ? $this->getCustomImage() : null;
+    if ($custom !== null) {
+      return $custom;
+    }
+    $type = $this->getConfiguration('uiClass');
+    if ($this->isGroup()) {
+      $image = 'groupe';
+    } else {
+      $image = isset(somfytahomaMapper::IMAGES[$type]) ? somfytahomaMapper::IMAGES[$type] : 'volet';
+    }
+    return 'plugins/somfytahoma/core/img/' . $image . '.svg';
+  }
+
   public function preInsert() {
     if ($this->getLogicalId() == '') {
       $this->setLogicalId('group::' . uniqid());

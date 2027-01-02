@@ -406,6 +406,18 @@ foreach (array('somfytahoma', 'somfytahomaCmd') as $class) {
 }
 check('aucune propriété prise pour une colonne de la base', array(), $columns);
 
+$image = function ($_eqLogic) {
+  return basename($_eqLogic->getImage(), '.svg');
+};
+check('image selon le type', array('volet', 'banne', 'groupe'), array($image($salon), $image(somfytahoma::byLogicalId(TERRASSE, 'somfytahoma')), $image($last)));
+$withoutImage = array();
+foreach (array_keys(somfytahomaMapper::SUPPORTED) as $type) {
+  if (!isset(somfytahomaMapper::IMAGES[$type]) || !is_file(dirname(__DIR__) . '/core/img/' . somfytahomaMapper::IMAGES[$type] . '.svg')) {
+    $withoutImage[] = $type;
+  }
+}
+check('une image pour chaque type accepté', array(), $withoutImage);
+
 echo "Widgets de groupe\n";
 $last->setConfiguration('tile', array('layout' => 'windows', 'width' => '640', 'height' => '220', 'columns' => '2', 'title' => 'Étage <ouest>', 'background' => '#102030', 'opacity' => '50', 'text' => 'rouge;}', 'hideSlider' => '1', 'memberButtons' => '1', 'click' => 'toggle', 'winHeight' => 'abc'));
 $last->setConfiguration('memberOrder', array($salon->getId() => '1', $cuisine->getId() => '', somfytahoma::byLogicalId(RTS, 'somfytahoma')->getId() => '2'));

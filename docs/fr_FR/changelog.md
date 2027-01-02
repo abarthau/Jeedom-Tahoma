@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+- **Images par type d'équipement** : volet roulant, volet à lames, volet battant, store, brise-soleil, store banne, rideau, pergola, fenêtre et groupe se distinguent dans la page du plugin.
+
 ## 1.3.0
 
 - **Appliquer à** : copiez les réglages d'une tuile sur d'autres volets ou groupes, en une fois.

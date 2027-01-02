@@ -33,6 +33,22 @@ class somfytahomaMapper {
   /** Types inclus dans « Tous les volets » : ni stores, ni fenêtres, ni pergolas */
   const SHUTTERS = array('RollerShutter', 'AdjustableSlatsRollerShutter', 'SwingingShutter', 'Shutter');
 
+  /** Image de chaque type d'équipement, dans core/img */
+  const IMAGES = array(
+    'RollerShutter' => 'volet',
+    'AdjustableSlatsRollerShutter' => 'lames',
+    'SwingingShutter' => 'battant',
+    'Shutter' => 'volet',
+    'ExteriorScreen' => 'store',
+    'Screen' => 'store',
+    'VenetianBlind' => 'venitien',
+    'ExteriorVenetianBlind' => 'venitien',
+    'Awning' => 'banne',
+    'Curtain' => 'rideau',
+    'Pergola' => 'pergola',
+    'Window' => 'fenetre',
+  );
+
   /** Raisons d'échec les plus courantes ; le préfixe NONEXEC_/WHILEEXEC_ est ignoré */
   const FAILURES = array(
     'ACTUATORNOANSWER' => 'le moteur ne répond pas',

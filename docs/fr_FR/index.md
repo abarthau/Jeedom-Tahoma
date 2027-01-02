@@ -40,6 +40,8 @@ Un volet retiré de la box n'est jamais supprimé de Jeedom. Il devient indispon
 
 Les portes de garage et les portails sont volontairement ignorés.
 
+Chaque type d'équipement a sa propre image dans la page du plugin : volet, groupe, store banne, pergola, etc. Une image que vous choisissez vous-même dans la **Configuration avancée** de l'équipement est conservée, si votre version de Jeedom le permet.
+
 ## Groupes
 
 Le groupe **Tous les volets** est créé dès que vous avez au moins deux volets. Il comprend tous les volets actifs, y compris ceux ajoutés plus tard, mais ni les stores, ni les pergolas, ni les fenêtres. Si vous le supprimez, il n'est pas recréé.
