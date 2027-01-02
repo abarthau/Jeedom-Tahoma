@@ -1,7 +1,7 @@
 {
   "id": "somfytahoma",
   "name": "Somfy TaHoma",
-  "pluginVersion": "1.6.0",
+  "pluginVersion": "1.6.1",
   "description": {
     "fr_FR": "Pilotage des volets roulants, stores et brise-soleil Somfy reliés à un Connectivity Kit ou à une box TaHoma : ouverture, fermeture, stop, position, position favorite (My), groupes de volets, avec retour d'état et position en temps réel.",
     "en_US": "Control Somfy shutters, blinds and awnings connected to a Connectivity Kit or a TaHoma box: open, close, stop, position, favourite position (My), shutter groups, with live state and position feedback."

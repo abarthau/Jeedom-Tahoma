@@ -112,6 +112,15 @@ Selon le volet, le plugin utilise la commande « my », sinon la position nommé
 
 **Bouton plume** : il montre la vitesse en cours, et un clic en change. Plume sur fond bleu : vitesse lente, plus silencieuse. Plume barrée : vitesse normale. Le réglage est gardé par le moteur : il vaut pour les ordres suivants, y compris ceux de l'interrupteur ou de l'application Somfy. Dans un groupe, il s'applique à tous les volets qui l'acceptent, et la plume n'est bleue que s'ils sont tous en vitesse lente. Certains volets n'annoncent pas ce réglage à la box : le bouton montre alors le dernier ordre envoyé par Jeedom.
 
+**Dans un design**, vous pouvez aussi masquer des éléments pour ce design seulement, dans les **Paramètres d'affichage** de l'équipement. Chaque commande masquée retire son élément :
+
+| Commande masquée | Élément retiré |
+|---|---|
+| Position | Dessin du volet et pourcentage (dans une façade ou une liste de groupe, le pourcentage seul) |
+| Ouvert | Texte d'état (« Ouvert », « Fermé »…) |
+| Régler la position | Curseur |
+| Ouvrir, Stop, Fermer, Position favorite, Vitesse lente | Bouton correspondant |
+
 Pour retirer un seul bouton, décochez **Afficher** sur la commande correspondante. Un symbole changé sur la commande l'est aussi dans la tuile. Pour retrouver l'affichage standard de Jeedom, désactivez le template de widget dans la **Configuration avancée** de l'équipement.
 
 ### Taille en pixels

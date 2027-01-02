@@ -1438,6 +1438,24 @@ class somfytahoma extends eqLogic {
     return $unit;
   }
 
+  /**
+   * Attributs d'un élément de la tuile, rattaché à sa commande comme dans un widget standard :
+   * les designs masquent une commande en visant .cmd[data-cmd_id="..."].
+   */
+  private static function tileClass($_class, $_cmdId) {
+    return 'class="' . $_class . ($_cmdId == '' ? '"' : ' cmd" data-cmd_id="' . $_cmdId . '"');
+  }
+
+  /** @return string identifiant de la première info présente, ou '' */
+  private static function tileInfoId(array $_unit, array $_logicalIds) {
+    foreach ($_logicalIds as $logicalId) {
+      if (isset($_unit['infos'][$logicalId])) {
+        return $_unit['infos'][$logicalId]['id'];
+      }
+    }
+    return '';
+  }
+
   /** Symbole choisi sur la commande dans Jeedom, sinon celui du plugin */
   private static function tileIcon($_logicalId, array $_action) {
     return $_action['icon'] != '' ? $_action['icon'] : '<i class="fas ' . self::ICONS[$_logicalId] . '"></i>';
@@ -1449,12 +1467,12 @@ class somfytahoma extends eqLogic {
     foreach (self::ICON_ONLY as $logicalId) {
       if (isset($_unit['actions'][$logicalId]) && $_unit['actions'][$logicalId]['visible']) {
         $action = $_unit['actions'][$logicalId];
-        $html .= '<a class="stBtn cursor" data-stcmd="' . $action['id'] . '" title="' . htmlspecialchars($action['name'], ENT_QUOTES) . '">' . self::tileIcon($logicalId, $action) . '</a>';
+        $html .= '<a ' . self::tileClass('stBtn cursor', $action['id']) . ' data-stcmd="' . $action['id'] . '" title="' . htmlspecialchars($action['name'], ENT_QUOTES) . '">' . self::tileIcon($logicalId, $action) . '</a>';
       }
     }
     if ($_silent && isset($_unit['actions']['silent_on'], $_unit['actions']['silent_off']) && $_unit['actions']['silent_on']['visible']) {
       $action = $_unit['actions']['silent_on'];
-      $html .= '<a class="stBtn stSilent cursor" title="' . htmlspecialchars($action['name'], ENT_QUOTES) . '"><span class="stSlash">' . self::tileIcon('silent_on', $action) . '</span></a>';
+      $html .= '<a ' . self::tileClass('stBtn stSilent cursor', $action['id']) . ' title="' . htmlspecialchars($action['name'], ENT_QUOTES) . '"><span class="stSlash">' . self::tileIcon('silent_on', $action) . '</span></a>';
     }
     return $html == '' ? '' : '<div class="stButtons">' . $html . '</div>';
   }
@@ -1467,7 +1485,7 @@ class somfytahoma extends eqLogic {
     $action = $_unit['actions']['set_position'];
     $name = htmlspecialchars($action['name'], ENT_QUOTES);
     $labels = $_unit['awning'] ? array(__('Rentré', __FILE__), __('Déployé', __FILE__)) : array(__('Ouvert', __FILE__), __('Fermé', __FILE__));
-    return '<div class="stSide" style="' . $_style . '"><span>' . $labels[0] . '</span>'
+    return '<div ' . self::tileClass('stSide', $action['id']) . ' style="' . $_style . '"><span>' . $labels[0] . '</span>'
       . '<div class="stSlider" role="slider" tabindex="0" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-label="' . $name . '" title="' . $name . '" data-stcmd="' . $action['id'] . '">'
       . '<div class="stRail"><div class="stFill"></div><div class="stThumb"><div class="stBubble"></div></div></div></div>'
       . '<span>' . $labels[1] . '</span></div>';
@@ -1480,7 +1498,7 @@ class somfytahoma extends eqLogic {
     }
     $action = $_unit['actions']['set_orientation'];
     $value = isset($_unit['infos']['orientation']) ? (int) $_unit['infos']['orientation']['value'] : 0;
-    return '<div class="stRange">' . self::tileIcon('set_orientation', $action) . '<input type="range" class="stInput" min="0" max="100" step="5" value="' . $value . '" data-stcmd="' . $action['id'] . '" data-stinfo="orientation" title="' . htmlspecialchars($action['name'], ENT_QUOTES) . '"></div>';
+    return '<div ' . self::tileClass('stRange', $action['id']) . '>' . self::tileIcon('set_orientation', $action) . '<input type="range" class="stInput" min="0" max="100" step="5" value="' . $value . '" data-stcmd="' . $action['id'] . '" data-stinfo="orientation" title="' . htmlspecialchars($action['name'], ENT_QUOTES) . '"></div>';
   }
 
   /**
@@ -1513,12 +1531,12 @@ class somfytahoma extends eqLogic {
     $main = $this->tileUnit();
     $units = array();
     $html = '';
-    $value = $show['Value'] ? '<div class="stValue"></div>' : '';
-    $status = $show['Status'] ? '<div class="stStatus"></div>' : '';
+    $value = $show['Value'] ? '<div ' . self::tileClass('stValue', self::tileInfoId($main, array('position'))) . '></div>' : '';
+    $status = $show['Status'] ? '<div ' . self::tileClass('stStatus', self::tileInfoId($main, array('opened', 'execution'))) . '></div>' : '';
     if ($layout == 'compact') {
       $units['main'] = $main;
       $info = ($value . $status == '') ? '' : '<div class="stInfo">' . $value . $status . '</div>';
-      $html = self::tileWindow('main', $main, $this->getTileStyle(), $info);
+      $html = self::tileWindow('main', $main, $this->getTileStyle(), $info, self::tileInfoId($main, array('position', 'opened')));
       $status = '';
     } else {
       $names = $this->getConfiguration('memberName');
@@ -1533,7 +1551,7 @@ class somfytahoma extends eqLogic {
         if ($isGroup && $this->tileOption('memberButtons') == 1) {
           $content .= self::tileButtons($units[$id]);
         }
-        $html .= self::tileWindow($id, $units[$id], $member->getTileStyle($this), $content);
+        $html .= self::tileWindow($id, $units[$id], $member->getTileStyle($this), $content, $isGroup ? '' : self::tileInfoId($main, array('position', 'opened')));
       }
     }
 
@@ -1601,9 +1619,9 @@ class somfytahoma extends eqLogic {
     return $this->postToHtml($_version, template_replace($replace, getTemplate('core', $version, 'somfytahoma', __CLASS__)));
   }
 
-  private static function tileWindow($_key, array $_unit, $_style, $_content) {
+  private static function tileWindow($_key, array $_unit, $_style, $_content, $_cmdId) {
     return '<div class="stUnit' . ($_unit['awning'] ? ' stAwning' : '') . '" data-stunit="' . $_key . '" style="' . $_style . '">'
-      . '<div class="stWindow"><div class="stFlap"></div></div>' . $_content . '</div>';
+      . '<div ' . self::tileClass('stWindow', $_cmdId) . '><div class="stFlap"></div></div>' . $_content . '</div>';
   }
 
   /** Réglages d'une tuile qu'un autre équipement peut reprendre */

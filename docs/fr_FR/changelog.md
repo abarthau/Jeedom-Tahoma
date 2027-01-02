@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.1
+
+- Correction : dans un design, les commandes masquées depuis les **Paramètres d'affichage** de l'équipement sont maintenant masquées dans la tuile. S'il ne reste que des boutons, ils occupent toute la tuile.
+
 ## 1.6.0
 
 - **Vitesse lente** sur les volets récents (modèle `ogp:Shutter`) : un bouton dans la tuile l'active (plume sur fond bleu) ou la désactive (plume barrée), sur un volet ou sur un groupe entier. Trois commandes sont créées pour vos scénarios. Cliquez sur **Synchroniser** après la mise à jour.

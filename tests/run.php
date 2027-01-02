@@ -376,11 +376,16 @@ $html = $salon->toHtml('dashboard');
 check('tous les repères remplacés', 0, preg_match_all('/#[a-z_]+#/i', $html . $last->toHtml('mobile')));
 check('boutons et curseur', array(4, 1), array(substr_count($html, 'class="stBtn'), substr_count($html, 'class="stSlider"')));
 $ends = function ($_eqLogic) {
-  return preg_match('/<div class="stSide"[^>]*><span>(.*?)<\/span>.*<span>(.*?)<\/span>/', $_eqLogic->toHtml('mobile'), $match) ? array_slice($match, 1) : null;
+  return preg_match('/<div class="stSide[^>]*><span>(.*?)<\/span>.*<span>(.*?)<\/span>/', $_eqLogic->toHtml('mobile'), $match) ? array_slice($match, 1) : null;
 };
 check('curseur vertical : ouvert en haut, fermé en bas', array('Ouvert', 'Fermé'), $ends($salon));
 check('store banne : rentré en haut, déployé en bas', array('Rentré', 'Déployé'), $ends(somfytahoma::byLogicalId(TERRASSE, 'somfytahoma')));
 check('volet RTS : pas de curseur', null, $ends(somfytahoma::byLogicalId(RTS, 'somfytahoma')));
+$hideable = array();
+foreach (array('position' => array('info', 'stWindow'), 'opened' => array('info', 'stStatus'), 'set_position' => array('action', 'stSide'), 'open' => array('action', 'stBtn cursor'), 'my' => array('action', 'stBtn cursor')) as $logicalId => $definition) {
+  $hideable[$logicalId] = substr_count($html, 'class="' . $definition[1] . ' cmd" data-cmd_id="' . $salon->getCmd($definition[0], $logicalId)->getId() . '"');
+}
+check('chaque élément peut être masqué par un design', array('position' => 1, 'opened' => 1, 'set_position' => 1, 'open' => 1, 'my' => 1), $hideable);
 $my = $salon->getCmd('action', 'my');
 check('symbole vent sur la position favorite', 1, substr_count($html, 'fa-wind'));
 $my->setDisplay('icon', '<i class="fas fa-star"></i>');
@@ -522,6 +527,7 @@ $last->setConfiguration('memberName', array($salon->getId() => 'Chambre "A"'));
 check('ordre choisi', array('Mon volet', 'Garage RTS', 'Cuisine'), names($last));
 $html = $last->toHtml('dashboard');
 check('un dessin par volet', 3, substr_count($html, 'class="stWindow"'));
+check('façade : masquer la position ne retire que les pourcentages', 3, substr_count($html, 'class="stValue cmd" data-cmd_id="' . $last->getCmd('info', 'position')->getId() . '"'));
 check('taille verrouillée en pixels', true, strpos($html, 'min-width:640px !important;max-width:640px !important;min-height:220px !important;max-height:220px !important;') !== false);
 check('poignée de redimensionnement retirée', false, strpos($html, 'allowResize'));
 check('taille ignorée sur mobile', false, strpos($last->toHtml('mobile'), '640px'));
@@ -625,7 +631,7 @@ check('une seule écoute par volet', 1, count(listener::$all));
 $bureau = somfytahoma::addExternal('Bureau', $found[$radio->getId()]['links']);
 check('sans position ni stop : commandes absentes', array(false, false, false), array($bureau->getCmd('info', 'position'), $bureau->getCmd('action', 'stop'), $bureau->getCmd('action', 'set_position')));
 $html = $bureau->toHtml('dashboard');
-check('même tuile que les Somfy', array(1, 2), array(substr_count($html, 'class="stWindow"'), substr_count($html, 'class="stBtn')));
+check('même tuile que les Somfy', array(1, 2), array(substr_count($html, 'class="stWindow'), substr_count($html, 'class="stBtn')));
 $bureau->setConfiguration('estimate', 1);
 $bureau->save();
 $sent($bureau->getCmd('action', 'open'));
